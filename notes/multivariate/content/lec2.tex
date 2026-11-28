@@ -1,14 +1,30 @@
 \chapter{因子分析}
-主成分分析与因子分析算起来都离不开特征值，很多人学完容易把两者搅在一起，其实它们的\textbf{因果箭头正好相反}：主成分分析是从观测变量出发往外“合成”新指标（$c=a\trans x$），给定数据就能直接算出得分，没有误差项；因子分析则是从看不见的潜变量出发往回“生成”观测变量（$x=Lf+u$），假定若干观测指标之所以彼此相关，是因为背后有少数几个公因子在同时驱动，每个指标各自剩下的那点独有波动则归入特殊因子 $u$。
+主成分分析与因子分析算起来都离不开特征值，初学者很容易把两者搅在一起，其实它们的\textbf{因果箭头正好相反}：主成分分析是从观测变量出发往外“合成”新指标（$c=a\trans x$），给定数据就能直接算出得分，没有误差项；因子分析则是从看不见的潜变量出发往回“生成”观测变量（$x=Lf+u$），假定若干观测指标之所以彼此相关，是因为背后有少数几个公因子在同时驱动，每个指标各自剩下的那点独有波动则归入特殊因子 $u$。
 
-这种想法在流行病学和心理学里都很自然：如果收缩压、舒张压、腰围、臀围呈现明显的“两块相关”结构，研究者往往会猜背后藏着“血压”和“体型”两个潜在维度。因子分析的任务，就是检验这种潜在结构能不能还原出观测到的相关阵，并把负荷矩阵转到一个好解释的方向上。
+这种想法在流行病学、临床量表与心理学里都很自然：如果收缩压、舒张压、腰围、臀围的相关矩阵呈现明显的“两块相关”结构，研究者往往会猜背后藏着“血压”和“体型”两个潜在维度。因子分析的任务，就是检验这种潜在结构能不能还原出观测到的相关阵，并把负荷矩阵转到一个专业上清爽好懂的方向。
 
-本章抓住三条主线就能通透：模型 $\Sigma=LL\trans+\Psi$ 怎么拆出“公共变异”和“特殊变异”；负荷、共性方差与残差相关各自回答什么问题；以及为什么因子旋转丝毫不改变模型拟合，却能让专业解释豁然开朗。
+本章抓住四条主线就能通透：模型 $\Sigma=LL\trans+\Psi$ 如何拆分“公共变异”与“特殊变异”；不同估计方法（主成分法、最大似然法、主因子法）各自在拟合什么；为什么正交旋转丝毫不改模型拟合却能理顺解释，以及何时需要改用斜交旋转；最后如何从观测数据反推不可见的因子得分。
+
 \section{因子分析}
-因子分析（factor analysis）试图回答一个更深一层的问题：多个观测变量的相关矩阵为什么会成块地呈现相关性？它假定 $p$ 个表型变量共同受制于 $k$ 个（$k<p$）不可直接观测的潜变量（公因子），目标是用尽量少的公因子去\textbf{还原变量间的非对角相关结构}。
-\Note{一句话区分：PCA 是数学变换，目标是浓缩总方差（对角线+非对角线），不设统计模型；FA 是统计模型，目标是用公因子解释变量间的相关性（非对角线），并显式把每个变量的独有误差分出来放进 $\Psi$。}
+\textbf{因子分析}（factor analysis，FA）试图回答一个更深一层的问题：多个观测变量的相关矩阵为什么会成块地呈现相关性？它假定 $p$ 个观测变量共同受制于 $k$ 个（$k<p$）不可直接观测的潜变量（公因子），目标是用尽量少的公因子去\textbf{还原变量间的非对角相关结构}。
+
+\Note{一句话区分：PCA 是数学变换，目标是浓缩总方差（对角线$+$非对角线），不设统计模型；FA 是统计模型，目标是用公因子解释变量间的相关性（非对角线），并显式把每个变量的独有变异和测量误差拆出来放进 $\Psi$。}
+
+在进入具体公式之前，先把主成分分析与因子分析的异同排在一张对照表里，后面每遇到一个新概念都可以回头核对：
+\begin{center}\small
+\begin{tabular}{lll}\toprule
+{\bfseries 比较维度}&{\bfseries 主成分分析（PCA）}&{\bfseries 因子分析（FA）}\\\midrule
+方法本质&正交线性变换（无统计模型）&潜变量统计模型（含特殊误差项 $u$）\\
+数学方向&观测变量合成主成分：$C=A\trans X^*$&公因子生成观测变量：$X^*=LF+u$\\
+核心目标&最大化保留总方差（含对角线）&还原变量间相关结构（非对角线）\\
+模型唯一性&特征值互异时方向唯一（除正负号）&存在正交旋转不定性，$L^*=LT$ 等价\\
+得分性质&由原变量线性精确算出，无预测误差&潜变量不可观测，得分仅为估计/预测值\\
+适用检验&无分布要求；KMO 并非必要前提&KMO 与 Bartlett 检验作参考；ML 法需正态\\\bottomrule
+\end{tabular}
+\end{center}
+
 \subsection{发展历程}
-1904年，Charles Spearman认为学生古典语、法语和英语三门成绩受公因子“语言能力”支配，用一个不可观测变量解释可观测变量间的相关性（协方差结构）。
+1904 年，Charles Spearman 研究学生古典语、法语和英语三门成绩的相关矩阵时发现，三门成绩彼此高度正相关，于是设想它们受一个不可观测的公因子“语言能力”共同支配：
 \[
 R=\begin{array}{c@{\quad}c}
 \begin{matrix}\text{古典语}\\\text{法语}\\\text{英语}\end{matrix}&
@@ -16,21 +32,22 @@ R=\begin{array}{c@{\quad}c}
 \end{array}.
 \]
 \begin{sikao}[单因子模型的相关结构]
-若三门成绩仅受一个公因子支配，由下一节的推导，任意两门课程的相关系数等于二者负荷的乘积：$r_{12}=l_1l_2$，$r_{13}=l_1l_3$，$r_{23}=l_2l_3$。三个方程含三个未知数，可直接求解：
+如果三门成绩背后真的只有一个公因子在起作用，由下一节的推导可知，任意两门课程的相关系数必须恰好等于二者负荷的乘积：$r_{12}=l_1l_2$，$r_{13}=l_1l_3$，$r_{23}=l_2l_3$。三个方程含三个未知数，直接解方程就能算出负荷：
 \[
 l_1^2=\frac{r_{12}r_{13}}{r_{23}}=\frac{0.83\times0.78}{0.67}=0.966,\qquad l_1=0.983,
 \]
 \[
 l_2=\frac{0.83}{0.983}=0.844,\qquad l_3=\frac{0.78}{0.983}=0.793 .
 \]
-该结果与\rinline{factanal(covmat=R3,factors=1,n.obs=100)}给出的最大似然负荷（0.983、0.844、0.793）相同，此时模型自由度为0，恰好拟合。变量多于3个时，方程个数多于未知数，“相关系数等于负荷乘积”成为可由数据检验的约束，这是因子模型拟合优度检验的基础。
+这一手算结果与后文最大似然法给出的单因子负荷（0.983、0.844、0.793）完全一致。因为 3 个非对角相关数刚好配 3 个未知负荷，模型自由度为 0，属于“恰好拟合”（饱和模型），此时检验不出单因子假设对不对。但一旦变量超过 3 个，非对角相关系数个数立刻多于未知负荷个数，“相关系数等于负荷乘积”就变成了一条能用数据检验的实质约束——这正是因子分析拟合优度检验的基石。
 
-Spearman正是根据相关系数之间的这种比例关系，推断存在一个一般智力因子。
+Spearman 正是敏锐地注意到多科成绩相关系数之间呈现这种比例关系，才提出了著名的“一般智力因子”学说。
 \end{sikao}
-1930年，Louis Thurstone提出多因子理论，并引入因子旋转技术。20世纪50年代至今，随着计算机发展，因子分析应用于心理学以外的众多领域。
+1930 年，Louis Thurstone 将其推广为多因子理论，并引入因子旋转技术，使抽象因子得以清晰命名。20 世纪 50 年代以来，随着极大似然估计与电子计算的发展，因子分析广泛应用于心理学、量表研制、营养膳食模式与公共卫生多指标研究。
+
 \section{因子模型}
 \subsection{单因子模型}
-学生古典语、法语和英语三门成绩受公因子$f$（语言能力）支配。$f$解释不了的部分称为特殊因子，类似回归中的残差。
+沿用 Spearman 的例子，把古典语、法语和英语三门标准化成绩记为 $x_1^*,x_2^*,x_3^*$，假定它们共同受公因子 $f$（语言能力）支配，而 $f$ 解释不了的各科独有特征与测量误差归入\textbf{特殊因子}（specific factor）$u_i$，类似回归方程中的残差：
 \begin{equation}
 \begin{cases}
 x_1^*=l_1f+u_1,\\
@@ -38,12 +55,12 @@ x_2^*=l_2f+u_2,\\
 x_3^*=l_3f+u_3.
 \end{cases}
 \end{equation}
-设随机变量$f$和$u_i$满足
+模型对随机变量 $f$ 和 $u=(u_1,u_2,u_3)\trans$ 施加以下二阶矩假设：
 \[
 \E(f)=0,\quad\var(f)=1,\quad\E(u)=0,\quad
 \cov(u)=\Psi=\diag(\psi_1,\psi_2,\psi_3),\quad\cov(u,f)=0.
 \]
-\Note{$*$表示标准化处理，也可用$x_i-\bar x_i$进行中心化处理。$f$为隐变量或潜变量，需估计$l_1,l_2,l_3$。$\Psi$是对角矩阵，即三个特殊因子互不相关（协方差为0），$\psi_i$表示各自的方差。互不相关只是二阶矩条件；要说相互独立，还需附加条件，例如$(f,u)$服从联合正态分布。}
+\Note{上标 $*$ 表示变量已经标准化（均值 0、方差 1），也可对中心化变量建立同形模型。公因子 $f$ 为不可观测的潜变量，系数 $l_1,l_2,l_3$ 为待估的\textbf{因子负荷}。$\Psi$ 为对角阵意味着三个特殊因子两两不相关（任意两变量之间的相关性必须全部经由公因子传递），对角元 $\psi_i$ 称为第 $i$ 个变量的\textbf{特殊方差}（uniqueness）。注意：$\cov(u)$ 为对角阵、$\cov(u,f)=0$ 只是“不相关”的二阶矩条件；若要说“相互独立”，还需额外假设 $(f,u)$ 联合服从多元正态分布。}
 \begin{figure}[!htbp]\centering
 \begin{tikzpicture}[>=Stealth,line width=.65pt,every node/.style={font=\small},every path/.style={draw=Muted}]
 \node[draw=Plum,ellipse,text=Plum,minimum width=29mm,minimum height=12mm] (f) at (0,2.5) {语言能力 $f$};
@@ -54,8 +71,9 @@ x_3^*=l_3f+u_3.
 \end{tikzpicture}
 \caption{单因子模型}
 \end{figure}\FloatBarrier
+
 \subsection{正交多因子模型}
-课本例5.8中，Lawley和Maxwell对220名男生的六门课成绩（盖尔语、英语、历史、算术、代数、几何）作因子分析，可能存在两个公因子$f_1$和$f_2$。
+当观测指标跨越多个领域时，一个公因子往往不够。例如 Lawley 和 Maxwell 对 220 名男生的六门课成绩（盖尔语、英语、历史、算术、代数、几何）进行分析，背后可能同时存在两个互不相关的公因子 $f_1$ 与 $f_2$：
 \begin{equation}
 \begin{aligned}
 x_1^*&=l_{11}f_1+l_{12}f_2+u_1,\\
@@ -64,11 +82,12 @@ x_2^*&=l_{21}f_1+l_{22}f_2+u_2,\\
 x_6^*&=l_{61}f_1+l_{62}f_2+u_6.
 \end{aligned}
 \end{equation}
+相应的假设推广为：
 \[
-\E(f)=0,\quad\cov(f)=I,\quad\E(u)=0,\quad
-\cov(u)=\Psi=\diag(\psi_1,\ldots,\psi_6),\quad\cov(u,f)=0.
+\E(f)=0,\quad\cov(f)=I_k,\quad\E(u)=0,\quad
+\cov(u)=\Psi=\diag(\psi_1,\ldots,\psi_p),\quad\cov(u,f)=0.
 \]
-\Note{正交两因子模型的$\cov(f)$为$2\times2$单位阵。}
+这里 $\cov(f)=I_k$ 规定了各公因子方差均为 1 且两两互不相关，因此称为\textbf{正交因子模型}（两因子时 $I_2$ 为 $2\times 2$ 单位阵）。
 \begin{figure}[!htbp]\centering
 \begin{tikzpicture}[>=Stealth,line width=.65pt,every node/.style={font=\small},x=2cm,y=1.15cm]
 \node[draw=Plum,text=Plum,ellipse,minimum width=13mm,minimum height=9mm] (f1) at (1.5,2.4) {$f_1$};\node[draw=Forest,text=Forest,ellipse,minimum width=13mm,minimum height=9mm] (f2) at (3.5,2.4) {$f_2$};
@@ -76,8 +95,9 @@ x_6^*&=l_{61}f_1+l_{62}f_2+u_6.
 \end{tikzpicture}
 \caption{正交两因子模型}
 \end{figure}\FloatBarrier
-\subsection{矩阵表示}
-以正交两因子模型为例，写成矩阵形式 $X=LF+u$，其中 $p\times k$ 矩阵 $L$ 称为\textbf{因子负荷矩阵}（loading matrix），它决定了每个公因子对各观测变量的影响权重，是整章最核心的待估参数：
+
+\subsection{矩阵表示与协方差结构分解}
+把正交 $k$ 因子模型写成矩阵形式 $X=LF+u$，其中 $p\times k$ 矩阵 $L$ 称为\textbf{因子负荷矩阵}（loading matrix），它决定了每个公因子对各观测变量的影响权重，是整章最核心的待估参数。以 6 变量 2 因子为例：
 \[
 X=\begin{bmatrix}x_1^*\\\vdots\\x_6^*\end{bmatrix},\quad
 L=\begin{bmatrix}l_{11}&l_{12}\\\vdots&\vdots\\l_{61}&l_{62}\end{bmatrix},\quad
@@ -87,62 +107,52 @@ u=\begin{bmatrix}u_1\\\vdots\\u_6\end{bmatrix},
 X=LF+u=
 \begin{bmatrix}l_{11}f_1+l_{12}f_2+u_1\\\vdots\\l_{61}f_1+l_{62}f_2+u_6\end{bmatrix}.
 \]
-\subsection{负荷矩阵的作用}
-求出负荷系数矩阵，就可以写出因子模型表达式。
-\begin{equation}
-R=R^*+\Psi,\qquad R^*=LL\trans.
-\end{equation}
-约相关阵$R^*$（Reproduced Correlation Matrix）可还原指标间大部分相关性。
 
-标化变量$X$的协方差阵$\cov(X)$即相关阵$R$。在模型假设下，
+既然 $F$ 和 $u$ 根本观测不到，我们靠什么从数据里把 $L$ 和 $\Psi$ 估计出来？关键在于\textbf{观测变量的相关矩阵（或协方差阵）}。在正交因子模型假设下，标准化向量 $X$ 的总体相关阵 $R=\cov(X)$ 可以精确分解为两项之和：
 \begin{align*}
-\cov(X)&=\E\bigl[(LF+u)(LF+u)\trans\bigr]\\
+R=\cov(X)&=\E\bigl[(LF+u)(LF+u)\trans\bigr]\\
 &=\E\bigl[LFF\trans L\trans+uu\trans+LFu\trans+uF\trans L\trans\bigr]\\
 &=L\E(FF\trans)L\trans+\E(uu\trans)+L\E(Fu\trans)+\E(uF\trans)L\trans\\
 &=LIL\trans+\Psi+0+0=LL\trans+\Psi.
 \end{align*}
-这是总体模型下的等式。样本中$L$、$\Psi$都要估计，只能近似成立：$R\approx\widehat L\widehat L\trans+\widehat\Psi$。残差阵$E=R-(\widehat L\widehat L\trans+\widehat\Psi)$衡量模型对相关结构的拟合程度。
-\Note{$R^*$为$6\times6$矩阵。其第一项对角元素为$l_{11}^2+l_{12}^2$。标化后的方差为1，故$1-(l_{11}^2+l_{12}^2)=\var(u_1)$。例2中，0.634为可被公因子解释的共性方差，0.366由特殊因子解释。}
+记 $R^*=LL\trans$ 为\textbf{约相关阵}（reproduced correlation matrix），于是得到因子分析的根本方程：
+\begin{equation}
+R=R^*+\Psi,\qquad R^*=LL\trans.
+\end{equation}
+把方程的每个元素摊开看，全部核心概念瞬间贯通：
+\begin{itemize}
+\item \textbf{对角线元素（方差分解）}：$1=\var(x_i^*)=\sum_{j=1}^k l_{ij}^2+\psi_i=h_i^2+\psi_i$。其中行平方和 $h_i^2=\sum_{j=1}^k l_{ij}^2$ 称为第 $i$ 个变量的\textbf{共性方差}（共同度，communality），表示该变量总方差中被所有公因子共同解释的比例；剩下的 $\psi_i=1-h_i^2$ 为\textbf{特殊方差}（uniqueness），由特殊因子解释。例如某指标共性方差为 0.634，说明公因子解释了它 63.4\% 的变异，其余 36.6\% 属于该指标独有变异或随机误差。
+\item \textbf{非对角线元素（相关再现）}：因为 $\Psi$ 对角线外全为 0，任意两变量的相关系数必须由负荷内积来还原：$\rho_{im}=\sum_{j=1}^k l_{ij}l_{mj}$。
+\item \textbf{残差相关阵}：在样本中，$L$ 与 $\Psi$ 均须估计，模型等式只能近似成立：$R\approx\widehat L\widehat L\trans+\widehat\Psi$。二者的差值 $E=R-(\widehat L\widehat L\trans+\widehat\Psi)$ 称为\textbf{残差相关阵}，其非对角元素越接近 0，说明公因子对观测变量相关结构的还原越忠实。
+\end{itemize}
+
 \section{因子模型的估计方法}
-估计方法包括主成分法（principal component，PC）、极大似然法（maximum likelihood，ML）、主因子法（principal factor）、迭代主因子法（iterated principal factor）等。
+有了方程 $R\approx LL\trans+\Psi$，如何从样本相关阵 $R$ 反推出负荷矩阵 $\widehat L$ 与特殊方差 $\widehat\Psi$？常用的估计方法包括\textbf{主成分法}（PC）、\textbf{最大似然法}（ML）、\textbf{主因子法}（PAF）与\textbf{迭代主因子法}（IPAF）。它们的共同目标是让 $\widehat L\widehat L\trans+\widehat\Psi$ 贴近 $R$，但在“如何对待对角线上的 1”和“是否假设多元正态”上分道扬镳。
+
 \Needspace{7\baselineskip}
 \subsection{主成分法因子分析}
 \Example{例1\quad 三门语言成绩}
-从古典语、法语和英语三门成绩的相关矩阵出发，用主成分法作因子分析。
+回到 Spearman 的古典语、法语和英语三门成绩，单因子模型下相关阵的结构为
 \[
 X=\begin{bmatrix}x_1^*\\x_2^*\\x_3^*\end{bmatrix}
 =\begin{bmatrix}l_1\\l_2\\l_3\end{bmatrix}f+u,
 \qquad
 R=LL\trans+\Psi=
-\begin{bmatrix}l_1\\l_2\\l_3\end{bmatrix}\begin{bmatrix}l_1&l_2&l_3\end{bmatrix}
-+\begin{bmatrix}\psi_1&0&0\\0&\psi_2&0\\0&0&\psi_3\end{bmatrix}.
-\]
-\[
-R=\begin{bmatrix}
+\begin{bmatrix}
 l_1^2+\psi_1&l_1l_2&l_1l_3\\
 l_1l_2&l_2^2+\psi_2&l_2l_3\\
 l_1l_3&l_2l_3&l_3^2+\psi_3
 \end{bmatrix}.
 \]
-\subsubsection{基本思想}
-根据矩阵谱分解，相关阵可以用特征值$\lambda_i$和特征向量$e_i$表达：
-\[
-R=\begin{bmatrix}1&r_{12}&r_{13}\\r_{12}&1&r_{23}\\r_{13}&r_{23}&1\end{bmatrix},\qquad
-A=\begin{bmatrix}
-\sqrt{\lambda_1}e_{11}&\sqrt{\lambda_2}e_{21}&\sqrt{\lambda_3}e_{31}\\
-\sqrt{\lambda_1}e_{12}&\sqrt{\lambda_2}e_{22}&\sqrt{\lambda_3}e_{32}\\
-\sqrt{\lambda_1}e_{13}&\sqrt{\lambda_2}e_{23}&\sqrt{\lambda_3}e_{33}
-\end{bmatrix}.
-\]
+
+\subsubsection{基本思想与计算过程}
+主成分法直接借用第 1 章的谱分解定理：任何 $p\times p$ 相关阵 $R$ 都可按特征值 $\lambda_i$ 和单位特征向量 $e_i$ 精确展开为
 \begin{equation}
-R=AA\trans=\sum_{i=1}^3\lambda_i e_i e_i\trans.
+R=AA\trans=\sum_{i=1}^p\lambda_i e_i e_i\trans,
 \end{equation}
-视$A$为三因子模型的$L$矩阵，则$R=LL\trans+0$。本例仅一个特征值大于1，且贡献率为84\%，故只保留$A$的第一列，即为主成分解。
-\subsubsection{因子分析过程}
-\begin{code}
-\RFunction{eigen}(R)
-\RNumber{2.5219123} \ROperator{/} \RNumber{3}
-\end{code}
+其中矩阵 $A$ 的第 $j$ 列为 $\sqrt{\lambda_j}e_j$（对三变量而言即 $A=(\sqrt{\lambda_1}e_1,\sqrt{\lambda_2}e_2,\sqrt{\lambda_3}e_3)$）。如果把全部 $p$ 列都保留，则 $R=AA\trans+0$，特殊方差全是 0；主成分法的做法是\textbf{直接截取特征值最大的前 $k$ 列作为负荷矩阵 $\widehat L$}，再把丢弃的后 $p-k$ 个成分对角线上的残余归入特殊方差 $\widehat\psi_i=1-\sum_{j=1}^k \widehat l_{ij}^2$。
+
+对例 1 的 $3\times 3$ 相关阵作特征分解，得
 \[
 (\lambda_1,\lambda_2,\lambda_3)=(2.5219123,\ 0.3341080,\ 0.1439797),
 \]
@@ -152,46 +162,32 @@ R=AA\trans=\sum_{i=1}^3\lambda_i e_i e_i\trans.
 -0.5991079&-0.1148613&0.7923867\\
 -0.5729499&-0.6297937&-0.5244885\\
 -0.5592836&0.7682231&-0.3115046
-\end{bmatrix},\qquad\frac{\lambda_1}{3}=0.8406374.
+\end{bmatrix},\qquad\frac{\lambda_1}{3}=84.06\%.
 \]
+仅第一个特征值大于 1 且方差贡献率已达 84.1\%，故取 $k=1$（并将第一特征向量整体变号为正），得主成分法单因子负荷矩阵与表达式：
 \[
-L=\begin{bmatrix}\sqrt{\lambda_1}e_{11}\\\sqrt{\lambda_1}e_{12}\\\sqrt{\lambda_1}e_{13}\end{bmatrix}
+\widehat L=\begin{bmatrix}\sqrt{\lambda_1}e_{11}\\\sqrt{\lambda_1}e_{12}\\\sqrt{\lambda_1}e_{13}\end{bmatrix}
 =\begin{bmatrix}1.588\times0.599\\1.588\times0.573\\1.588\times0.559\end{bmatrix}
-=\begin{bmatrix}0.951\\0.910\\0.888\end{bmatrix}.
+=\begin{bmatrix}0.951\\0.910\\0.888\end{bmatrix},
 \]
 \[
 x_1^*=0.951f+u_1,\qquad x_2^*=0.910f+u_2,\qquad x_3^*=0.888f+u_3.
 \]
-\paragraph{特殊方差与残差矩阵}
-主成分法令$\widehat\psi_i=1-\widehat l_i^{2}$，得$\widehat\Psi=\diag(0.095,\ 0.172,\ 0.211)$。残差矩阵为
+
+\paragraph{特殊方差与残差矩阵：为什么 84\% 的贡献率不代表拟合良好？}
+按 $\widehat\psi_i=1-\widehat l_i^2$ 算得 $\widehat\Psi=\diag(0.095,\ 0.172,\ 0.211)$，进而算得残差矩阵：
 \[
 E=R-(\widehat L\widehat L\trans+\widehat\Psi)=
 \begin{bmatrix}0&-0.036&-0.065\\-0.036&0&-0.138\\-0.065&-0.138&0\end{bmatrix}.
 \]
-以法语与英语为例：观测相关系数为0.67，模型再现$\widehat l_2\widehat l_3=0.910\times0.888=0.808$，残差为$-0.138$。
+以法语与英语为例，实测相关系数为 0.67，主成分法模型再现值为 $\widehat l_2\widehat l_3=0.910\times 0.888=0.808$，残差达 $-0.138$。
 
-与Spearman例中的最大似然解（0.983、0.844、0.793）相比，主成分法的负荷（0.951、0.910、0.888）中后两个明显偏大。原因在于主成分法将对角线上的1全部作为待解释的方差，其中本应属于特殊因子的部分也归入了公因子。最大似然解的残差阵为0，而主成分法将法语与英语的相关高估了0.138。
+把这组主成分法负荷（0.951、0.910、0.888）与开头 Spearman 例的最大似然负荷（0.983、0.844、0.793）一对比，规律立刻浮现：主成分法在分解 $R$ 时，把对角线上全部的 1（包含特殊方差在内）都塞进了特征分解，因此系统性地\textbf{高估了因子负荷}，导致三个非对角残差清一色为负（高估了变量间的相关）；而最大似然法显式扣除了特殊方差 $\Psi$，本例的残差矩阵精确为 0。
 
-两者反映不同的方面。84\%的贡献率$\lambda_1/3$说明公因子解释了三个标准化变量总方差（对角线）的84\%。残差矩阵看的是非对角的相关系数被再现得怎样。主成分法人为使对角线残差为0，且往往高估负荷，本例三个非对角残差都为负，即一个因子高估了变量间的相关，法语与英语之间尤甚。贡献率高，并不保证相关结构拟合得好。
-\subsubsection{SPSS数据格式与语法}
-\begin{center}\begin{tabular}{llrrr}\toprule
-{\bfseries \texttt{ROWTYPE\_}}&{\bfseries \texttt{VARNAME\_}}&{\bfseries $x_1$}&{\bfseries $x_2$}&{\bfseries $x_3$}\\\midrule
-MEAN&&&&\\
-STDDEV&&&&\\
-N&&100.00&100.00&100.00\\
-CORR&$x_1$&1.00&0.83&0.78\\
-CORR&$x_2$&0.83&1.00&0.67\\
-CORR&$x_3$&0.78&0.67&1.00\\\bottomrule
-\end{tabular}\end{center}
-\begin{code}
-\RKeyword{FACTOR}
- \ROperator{/}\RKeyword{matrix} \RKeyword{in} (cor \ROperator{=} \ROperator{*})
- \ROperator{/}\RKeyword{ANALYSIS} x1 x2 x3
- \ROperator{/}\RKeyword{EXTRACTION} \RKeyword{PC}
- \ROperator{/}\RKeyword{ROTATION} \RKeyword{NOROTATE}
-\end{code}
-\Example{例2\quad 220名男生六门课成绩（课本例5.8）}
-要求：确定因子个数，并用主成分法作因子分析。
+由此得到一条重要判读原则：84.1\% 的贡献率 $\lambda_1/3$ 只说明第一主成分吸收了对角线总方差的 84.1\%，而因子分析模型拟合得好不好，要盯住\textbf{非对角线上的残差相关是否足够小}。贡献率高，绝不自动保证相关结构拟合得好。
+
+\Example{例2\quad 220名男生六门课成绩}
+表\ref{tab:six}给出了 Lawley 和 Maxwell 记录的 220 名男生六门课程成绩的相关矩阵。一眼扫过去就能看出明显的分块结构：前三门（盖尔语、英语、历史）彼此相关在 0.35--0.44，后三门（算术、代数、几何）彼此相关在 0.46--0.60，跨块相关则明显偏低（0.16--0.35）。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
 \captionof{table}{六门课成绩的相关矩阵}\label{tab:six}
@@ -206,165 +202,161 @@ CORR&$x_3$&0.78&0.67&1.00\\\bottomrule
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\subsubsection{因子负荷系数矩阵的性质}
+\subsubsection{正交因子负荷矩阵的三条性质}
+在读取任何正交因子模型的负荷矩阵 $L=(l_{ij})_{p\times k}$ 时，行、列、单个元素各有明确含义：
 \begin{enumerate}
-\item 行元素平方和即共性方差，说明变量主要受公因子还是特殊因子支配。
-\item 列元素平方和即因子贡献。
-\item 观测变量标准化（$\var X_i=1$）、因子方差为1且因子正交（$\cov(F)=I$）、$\cov(F,u)=0$时，负荷系数即因子与变量间的相关系数：
+\item \textbf{行平方和 $=$ 共性方差（共同度）}$h_i^2=\sum_{j=1}^k l_{ij}^2$：说明第 $i$ 个变量有多大比例的变异可被公因子解释；越大说明该变量越受公因子支配。
+\item \textbf{列平方和 $=$ 因子方差贡献}$g_j^2=\sum_{i=1}^p l_{ij}^2$：说明第 $j$ 个公因子对全部 $p$ 个变量总方差的贡献；除以 $p$ 即该因子的方差贡献比例。
+\item \textbf{单个元素 $=$ 变量与因子的相关系数}：在\textbf{变量标准化（$\var X_i=1$）、因子正交（$\cov(F)=I$）且 $\cov(F,u)=0$}的条件下，
 \[
 \cov(X_i,F_j)=\cov\Bigl(\sum_{s=1}^kl_{is}F_s+u_i,\ F_j\Bigr)=l_{ij},\qquad
 \operatorname{corr}(X_i,F_j)=\frac{l_{ij}}{\sqrt{\var X_i\var F_j}}=l_{ij}.
 \]
-变量未标准化时，相关系数为$l_{ij}/\sigma_i$；因子斜交时，$\cov(X_i,F_j)$为$L\Phi$的元素（$\Phi$为因子相关阵），不再等于$l_{ij}$。
+注意适用条件：变量未标准化时，相关系数为 $l_{ij}/\sigma_i$；若采用后文的\textbf{斜交旋转}（因子之间相关，相关阵为 $\Phi$），则 $\cov(X,F)=L\Phi$，负荷系数 $l_{ij}$ 不再直接等于变量与因子的简单相关系数。
 \end{enumerate}
-本例相关阵的特征值为2.733、1.130、0.615、0.601、0.525、0.396，有两个大于1，按“特征值大于1”保留2个因子。这只是经验准则（Kaiser准则），还应结合碎石图、拟合检验、残差和因子能否解释来定。
+
+表\ref{tab:six}相关阵的 6 个特征值依次为 $2.733, 1.130, 0.615, 0.601, 0.525, 0.396$，恰好有 2 个大于 1。按 Kaiser 准则（特征值大于 1）初步考虑保留 2 个因子，但最终定夺还应结合碎石图、拟合优度检验、残差大小和专业解释来综合判断。
+
 \subsection{最大似然法因子分析}
+主成分法计算简便，但没有把统计误差结构纳入优化目标，也无法对“$k$ 个因子到底够不够”做假设检验。如果我们愿意进一步假设观测向量服从多元正态分布，就可以借助\textbf{最大似然法}（maximum likelihood，ML）同时解决参数估计与模型拟合优度检验两大问题。
+
 \Example{例3\quad 血压与体型指标}
-测定742名正常人的收缩压（mmHg）、舒张压（mmHg）、体重（kg）、腰围（cm）和臀围（cm）五个指标。假设它们服从均数为$\mu$、协方差阵为$\Sigma$的多元正态分布，要求从相关阵出发用最大似然法作因子分析。原始数据为课程文件\texttt{exp2forMLE.sav}。
+测定 742 名正常人的收缩压（mmHg）、舒张压（mmHg）、体重（kg）、腰围（cm）和臀围（cm）五项指标。假定五项指标服从均数为 $\mu$、协方差阵为 $\Sigma$ 的 5 元正态分布，按因子结构 $\Sigma=LL\trans+\Psi$（$\Psi=\diag(\psi_1,\ldots,\psi_5)$）用最大似然法提取公因子。
+\Note{最大似然法及其后的拟合优度 $\chi^2$ 检验要求观测变量近似服从多元正态分布，且样本量充分。}
+
+\subsubsection{多元正态分布与因子模型的对数似然}
+先对照一元与 $p$ 元正态分布的概率密度函数：一元正态 $N(\mu,\sigma^2)$ 的密度写成二次型形式为
 \[
-X=LF+u,\qquad \Sigma=\cov(X)=LL\trans+\Psi,\qquad
-\Psi=\diag(\psi_1,\ldots,\psi_5).
+f(x)=\frac{1}{(2\pi)^{1/2}(\sigma^2)^{1/2}}\exp\left[-\frac12(x-\mu)(\sigma^2)^{-1}(x-\mu)\right],
 \]
-\[
-X\sim N_p(\mu,\Sigma),\qquad\mathcal L=\prod_{i=1}^n f(x_i),\qquad\log\mathcal L\ \text{含未知参数}.
-\]
-\Note{要求原变量符合多元正态分布。}
-\subsubsection{正态分布}
-设$x$服从均数为$\mu$、方差为$\sigma^2$的一元正态分布，则
-\[
-f(x)=\frac{1}{(2\pi)^{1/2}\sigma}\exp\left[-\frac12(x-\mu)(\sigma^2)^{-1}(x-\mu)\right]=\frac{1}{\sqrt{2\pi}\,\sigma}\exp\left[-\frac{(x-\mu)^2}{2\sigma^2}\right].
-\]
-设随机向量$X=(x_1,\ldots,x_p)\trans$服从$p$元正态分布，则
+直接把标量均值 $\mu$ 换为均值向量、方差 $\sigma^2$ 换为协方差阵 $\Sigma$，就得到 $p$ 元正态分布 $N_p(\mu,\Sigma)$ 的密度函数：
 \begin{equation}
 f(X)=\frac{1}{(2\pi)^{p/2}|\Sigma|^{1/2}}
-\exp\left[-\frac12(X-\mu)\trans\Sigma^{-1}(X-\mu)\right].
+\exp\left[-\frac12(X-\mu)\trans\Sigma^{-1}(X-\mu)\right],
 \end{equation}
-$\mu$为均数向量，$\Sigma$为$x_1,\ldots,x_p$的协方差阵，$|\Sigma|$为其行列式值。
-\subsubsection{一元最大似然估计}
-\begin{code}
-data \ROperator{<-} \RFunction{rnorm}(\RNumber{200}, \RNumber{10}, \RNumber{2})
-nll1 \ROperator{<-} \RKeyword{function}(params) \{
-  mu \ROperator{<-} params[\RNumber{1}]
-  sigma \ROperator{<-} \RFunction{exp}(params[\RNumber{2}])          \RComment{\# 对数尺度参数化，保证sigma > 0}
-  \ROperator{-}\RFunction{sum}(\RFunction{dnorm}(data, mean \ROperator{=} mu, sd \ROperator{=} sigma, log \ROperator{=} \RKeyword{TRUE}))
-\}
-fit \ROperator{<-} \RFunction{optim}(par \ROperator{=} \RFunction{c}(\RNumber{8}, \RFunction{log}(\RNumber{3})), fn \ROperator{=} nll1, method \ROperator{=} \RString{"BFGS"})
-\RFunction{c}(mu \ROperator{=} fit\ROperator{\$}par[\RNumber{1}], sigma \ROperator{=} \RFunction{exp}(fit\ROperator{\$}par[\RNumber{2}]))
-\end{code}
-估计值与闭式解$\bar x$及$\sqrt{\sum(x_i-\bar x)^2/n}$一致（注意分母为$n$）。
-\subsubsection{多元最大似然估计}
-\begin{code}
-\RFunction{library}(MASS)                      \RComment{\# mvrnorm() 在 MASS 包中}
-\RFunction{library}(mvtnorm)                   \RComment{\# dmvnorm() 在 mvtnorm 包中}
-mu \ROperator{<-} \RFunction{c}(\RNumber{152}, \RNumber{38})
-sigma \ROperator{<-} \RFunction{matrix}(\RFunction{c}(\RNumber{70}, \RNumber{34}, \RNumber{34}, \RNumber{30}), \RNumber{2}, \RNumber{2})
-da \ROperator{<-} \RFunction{mvrnorm}(\RNumber{100}, mu, sigma)
-nll2 \ROperator{<-} \RKeyword{function}(params) \{
-  m \ROperator{<-} params[\RNumber{1}\ROperator{:}\RNumber{2}]                       \RComment{\# 均值向量}
-  U \ROperator{<-} \RFunction{matrix}(\RFunction{c}(\RFunction{exp}(params[\RNumber{3}]), \RNumber{0}, params[\RNumber{4}], \RFunction{exp}(params[\RNumber{5}])), \RNumber{2}, \RNumber{2})
-  S \ROperator{<-} \RFunction{crossprod}(U)                     \RComment{\# S = t(U) U，必为正定}
-  \ROperator{-}\RFunction{sum}(\RFunction{dmvnorm}(da, mean \ROperator{=} m, sigma \ROperator{=} S, log \ROperator{=} \RKeyword{TRUE}))
-\}
-U0 \ROperator{<-} \RFunction{chol}(\RFunction{cov}(da))                      \RComment{\# 以样本矩估计作初值}
-par0 \ROperator{<-} \RFunction{c}(\RFunction{colMeans}(da), \RFunction{log}(U0[\RNumber{1}, \RNumber{1}]), U0[\RNumber{1}, \RNumber{2}], \RFunction{log}(U0[\RNumber{2}, \RNumber{2}]))
-mle\_result \ROperator{<-} \RFunction{optim}(par \ROperator{=} par0, fn \ROperator{=} nll2, method \ROperator{=} \RString{"BFGS"})
-\end{code}
-二元正态有2个均值和3个协方差参数（$\sigma_{11},\sigma_{12},\sigma_{22}$），共5个未知参数。上面用Cholesky分解$\Sigma=U\trans U$参数化（$U$为上三角阵，对角元取指数），恰好5个自由参数，且对任何参数值$\Sigma$都正定，优化不会走到不合法的区域。
+其中 $|\Sigma|$ 为协方差阵的行列式。
 
-设$x_1,\ldots,x_n$独立同分布于$N_p(\mu,\Sigma)$。不论$\Sigma$取何值，$\mu$的极大似然估计都是$\bar x$；代入后得到只含$\Sigma$的对数似然。记$S_n=\frac1n\sum_{i=1}^n(x_i-\bar x)(x_i-\bar x)\trans$（分母为$n$），则
+设 $x_1,\ldots,x_n$ 独立同分布于 $N_p(\mu,\Sigma)$，把 $n$ 个密度连乘再取对数，得到对数似然函数 $\log\mathcal L(\mu,\Sigma)$。无论 $\Sigma$ 取何值，$\mu$ 的最大似然估计恒为样本均数向量 $\bar x$。将 $\widehat\mu=\bar x$ 代回，并记样本协方差阵（分母取 $n$）为 $S_n=\frac1n\sum_{i=1}^n(x_i-\bar x)(x_i-\bar x)\trans$，可得关于 $\Sigma$ 的对数似然：
 \begin{align*}
 \log\mathcal L(L,\Psi)
 &=C-\frac n2\log|\Sigma|-\frac12\tr(\Sigma^{-1}nS_n)\\
 &=C-\frac n2\left\{\log|LL\trans+\Psi|+\tr\bigl[(LL\trans+\Psi)^{-1}S_n\bigr]\right\}.
 \end{align*}
-不加约束时，最大值在$\Sigma=S_n$处取得。因子分析是在$\Sigma=LL\trans+\Psi$（$L$为$p\times k$阵，$\Psi$为正对角阵）的约束下求极大似然，没有闭式解，只能迭代。ML估计具有尺度不变性，从相关阵或协方差阵出发得到等价的解。
-\subsubsection{模型自由度}
-以$p$为变量数、$k$为因子数。$\Sigma$（或$R$）有$p(p+1)/2$个不同元素。模型参数为$L$的$pk$个元素和$\Psi$的$p$个对角元；因子方差已固定为1、因子间协方差固定为0（$\cov(F)=I$），不再计为参数。但对任意$k\times k$正交阵$T$，$L^*=LT$与$L$给出同一个$LL\trans$（见\ref{sec:rotation}节），模型无法区分；$k\times k$正交阵有$k(k-1)/2$个自由度，必须扣除（估计时常加“$L\trans\Psi^{-1}L$为对角阵”之类的约束来取定唯一解）。于是
+对比两种情形可以清楚看出因子分析优化的本质：
+\begin{itemize}
+\item \textbf{无结构约束时}：在所有正定矩阵中最大化上式，有简单的闭式解 $\widehat\Sigma=S_n$（一元情形即 $\widehat\sigma^2_{\mathrm{ML}}=\frac1n\sum(x_i-\bar x)^2$，注意分母为 $n$ 而非 $n-1$）；
+\item \textbf{施加因子约束 $\Sigma=LL\trans+\Psi$ 时}：需要在保证 $\Psi$ 对角元为正（从而 $\Sigma$ 正定）的参数空间内搜索使 $\log\mathcal L(L,\Psi)$ 最大的 $(L,\Psi)$。这一优化一般没有闭式解，必须通过数值迭代求解。
+\end{itemize}
+最大似然法有一条非常优雅的性质——\textbf{尺度不变性}（scale invariance）：不论从协方差阵还是相关阵出发，得到的标准化负荷、共性方差比例以及拟合优度检验统计量完全等价。
+
+\subsubsection{模型自由度与可检验条件}
+最大似然法之所以能检验“$k$ 个因子是否足够”，取决于样本相关阵里包含的独立信息量是否大于模型要估计的独立参数个数。设有 $p$ 个变量、$k$ 个公因子：
+\begin{itemize}
+\item 对称矩阵 $\Sigma$（或 $R$）中互不相同的元素共有 $\dfrac{p(p+1)}{2}$ 个；
+\item 待估参数包括 $L$ 的 $pk$ 个元素与 $\Psi$ 的 $p$ 个对角元（因 $\cov(F)=I_k$ 已固定，因子方差与协方差不再计为参数）；
+\item 但正如第\ref{sec:rotation}节将证明的，对任意 $k\times k$ 正交阵 $T$，$L^*=LT$ 与 $L$ 产生完全相同的 $LL\trans$，模型无法区分；$k\times k$ 正交矩阵拥有 $\dfrac{k(k-1)}{2}$ 个自由旋转角度，估计时须施加等量约束（如要求 $L\trans\Psi^{-1}L$ 为对角阵）来取定唯一解，因此有效自由参数要扣除 $\dfrac{k(k-1)}{2}$。
+\end{itemize}
+两者相减即得模型自由度：
 \begin{equation}
 df=\frac{p(p+1)}2-\left[pk+p-\frac{k(k-1)}2\right]=\frac{(p-k)^2-p-k}{2}.\label{eq:fa-df}
 \end{equation}
-展开即可验证两式相等：$\bigl[p^2+p-2pk-2p+k^2-k\bigr]/2=\bigl[(p-k)^2-p-k\bigr]/2$。六门课例中$p=6$、$k=2$：$df=21-(12+6-1)=4$。$df>0$时模型对$\Sigma$施加了实质约束，才能检验拟合优度。
-\Note{有的资料把参数数记为$p(k+1)+k$，即把因子方差也算作参数，且没有扣除旋转不确定性。按此计算六门课例得$df=21-20=1$，与上式的4矛盾，应以上式为准。}
-\subsubsection{拟合优度检验}
-最大似然法因子分析，当模型自由度大于0时，可进行拟合优度检验。
+展开立即可验两式完全相等。只有当 $df>0$ 时，因子模型才对协方差阵施加了实质约束，拟合优度检验才有意义。这也直接给最大因子数划出了天花板：例如 $p=3$ 时，取 $k=1$ 得 $df=0$（恰好饱和，如 Spearman 例）；$p=6$ 时，取 $k=1$ 得 $df=9$，取 $k=2$ 得 $df=4$，而取 $k=3$ 时 $df=0$ 已无法检验。
+\Note{有的旧教材把参数个数误记为 $p(k+1)+k$（多算了已固定为 1 的因子方差，又漏扣旋转自由度），按此算法在 $p=6, k=2$ 时会错算出 $df=21-20=1$，与正确值 $df=4$ 矛盾，务必以式\eqref{eq:fa-df}为准。}
+
+\subsubsection{拟合优度检验与六门课实证结果}
+当 $df>0$ 时，最大似然法可用似然比检验考察 $k$ 个公因子是否足以还原总体协方差阵：
 \[
 H_0:\Sigma=LL\trans+\Psi,\qquad H_1:\Sigma\text{为其他正定矩阵},\qquad \alpha=0.05.
 \]
+经过 Bartlett 有限样本修正的检验统计量为
 \begin{equation}
 \chi^2=\left(n-1-\frac{2p+4k+5}{6}\right)\log\frac{|\widehat\Sigma|}{|S_n|}\ \dot\sim\ \chi^2(df),
 \end{equation}
-$df$按式\eqref{eq:fa-df}计算。从相关阵出发调用\texttt{factanal()}时，必须用\texttt{n.obs}给出样本量，否则无法计算检验统计量：
-\begin{code}
-r \ROperator{<-} \RFunction{c}(\RNumber{.439, .410, .288, .329, .248, .351, .354, .320, .329, .164, .190, .181, .595, .470, .464})
-R \ROperator{<-} \RFunction{diag}(\RNumber{6}); R[\RFunction{lower.tri}(R)] \ROperator{<-} r; R \ROperator{<-} R \ROperator{+} \RFunction{t}(R) \ROperator{-} \RFunction{diag}(\RNumber{6})   \RComment{\# 表\ref{tab:six}}
-out1 \ROperator{<-} \RFunction{factanal}(covmat \ROperator{=} R, factors \ROperator{=} \RNumber{2}, n.obs \ROperator{=} \RNumber{220}, rotation \ROperator{=} \RString{"none"})
-out1\ROperator{\$}STATISTIC; out1\ROperator{\$}dof; out1\ROperator{\$}PVAL
-\end{code}
-完整输出如下（直接采用varimax旋转，旋转不影响检验结果）：
-\par\noindent\begin{rcode}
-out2 <- factanal(covmat=R,factors=2,n.obs=220,rotation="varimax")
-print(out2, cutoff=0)
-\end{rcode}
-\begin{routput}
-Uniquenesses:
-  Gaelic  English  History    Arith  Algebra Geometry 
-   0.510    0.594    0.644    0.377    0.431    0.628 
+其中 $df$ 按式\eqref{eq:fa-df}计算。注意，即使仅从相关矩阵出发做最大似然拟合，也必须提供样本量 $n$ 才能算出上述 $\chi^2$ 检验统计量。
 
-Loadings:
-         Factor1 Factor2
-Gaelic   0.235   0.659  
-English  0.323   0.549  
-History  0.088   0.590  
-Arith    0.771   0.170  
-Algebra  0.724   0.213  
-Geometry 0.572   0.210  
+将最大似然法应用于例 2 的 220 名男生六门课成绩（提取 $k=2$ 个因子，并经方差最大正交旋转便于阅读；旋转不改变似然值与拟合检验），结果整理如表\ref{tab:six-ml}：
+\par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
+\small
+\captionof{table}{六门课成绩的最大似然两因子模型结果（经方差最大旋转，$n=220$）}\label{tab:six-ml}
+\begin{tabular}{lrrrr}\toprule
+{\bfseries 课程}&{\bfseries 因子 1 负荷}&{\bfseries 因子 2 负荷}&{\bfseries 共性方差 $h_i^2$}&{\bfseries 特殊方差 $\widehat\psi_i$}\\\midrule
+盖尔语&0.235&0.659&0.490&0.510\\
+英语&0.323&0.549&0.406&0.594\\
+历史&0.088&0.590&0.356&0.644\\
+算术&0.771&0.170&0.623&0.377\\
+代数&0.724&0.213&0.569&0.431\\
+几何&0.572&0.210&0.372&0.628\\\midrule
+{\bfseries 因子方差贡献（列平方和）}&1.612&1.203&\multicolumn{2}{r}{总共性方差 $=2.815$}\\
+{\bfseries 方差贡献比例}&26.9\%&20.1\%&\multicolumn{2}{r}{累积贡献比例 $=46.9\%$}\\\bottomrule
+\end{tabular}\\[4pt]
+{\footnotesize 拟合优度检验（$H_0$：2 个因子足够）：$\chi^2=2.33$，$df=4$，$P=0.674$。}
+\end{minipage}\end{center}
 
-               Factor1 Factor2
-SS loadings      1.612   1.203
-Proportion Var   0.269   0.201
-Cumulative Var   0.269   0.469
-
-Test of the hypothesis that 2 factors are sufficient.
-The chi square statistic is 2.33 on 4 degrees of freedom.
-The p-value is 0.674 
-\end{routput}
-输出各项的含义：\rinline{Uniquenesses}为特殊方差$\widehat\psi_i$，$1-\widehat\psi_i$为共性方差（如算术$1-0.377=0.623$）；\rinline{Loadings}为负荷矩阵；\rinline{SS loadings}为各列平方和，即因子贡献；\rinline{Proportion Var}为因子贡献除以变量数6。最后两行为拟合优度检验。
-
-仅取一个因子时，同一检验给出$\chi^2=52.0$，$df=9$，$P=4.5\times10^{-8}$，拒绝单因子模型。单一的一般能力因子不足以解释六门课程之间的相关，需区分数学与文史两个方面。此例说明拟合优度检验可辅助确定因子个数。
-
-六门课例：$\chi^2=2.33$，$df=4$，$P=0.674$。$P>0.05$表示在$\alpha=0.05$水平上未拒绝两因子的协方差结构，并不等于证明模型正确。样本量大时微小偏离也会被拒绝，样本量小时检验效能又低。本例残差相关的最大绝对值为0.030，各变量共性方差在0.36～0.62之间，两个因子（数学、文史）都能解释，几方面结合起来看，两因子模型是合适的。
-\subsection{主因子法与迭代主因子法}
-对例3的五项指标，从相关阵出发用主因子法作因子分析。
-\begin{enumerate}
-\item 估计共性方差初值。常用复相关系数平方$h_i^{2(0)}=1-1/r^{ii}$（$r^{ii}$为$R^{-1}$的第$i$个对角元，即$x_i$对其余变量回归的$R^2$），也可用该变量与其他变量相关系数绝对值的最大值。
-\item 用共性方差初值代替相关阵的主对角线，得到约相关阵$R_h=R-\widehat\Psi$。
-\item 对约相关阵求特征值和特征向量，取前$k$个，$\widehat L=(\sqrt{\lambda_1}e_1,\ldots,\sqrt{\lambda_k}e_k)$，即主因子解。
-\item 迭代：令$h_i^2=\sum_{j=1}^k\widehat l_{ij}^{2}$、$\widehat\psi_i=1-h_i^2$，回到第2步，直至相邻两次的$\max_i|h_i^{2(t+1)}-h_i^{2(t)}|$小于容许误差（如$10^{-4}$）或达到最大迭代次数。
-\end{enumerate}
-\Note{迭代主因子法收敛时，等价于使非对角残差平方和最小的（未加权）最小二乘解。最大似然法则在正态似然下按$1/\psi_i$加权。两者相似但不相同，都可能出现下述Heywood现象。}
-\subsubsection{Heywood现象}
-用最大似然法或主因子法作因子分析时，有时会出现共性方差$h_i^2\geqslant1$的情况，称为Heywood现象，给解释带来困难。应区分两种情形。
+对比单因子与两因子模型的拟合检验，可以清晰看到检验如何辅助确定因子数：
 \begin{itemize}
-\item $\widehat\psi_i=0$（$h_i^2=1$）：边界解，估计落在参数空间的边界上，该变量被公因子完全解释，相应的标准误和检验不可靠。R的\texttt{factanal()}把$\psi_i$限制为不小于0.005，遇到这种情形会停在下界。
-\item $\widehat\psi_i<0$（$h_i^2>1$）：方差为负，已在参数空间之外，是不容许解（improper solution），不能解释。
+\item 若只提取 1 个因子，检验给出 $\chi^2=52.0$，$df=9$，$P=4.5\times 10^{-8}$，强烈拒绝单因子模型——仅靠一个“一般学业能力”因子远远不足以还原六门课的成块相关；
+\item 提取 2 个因子后，$\chi^2=2.33$，$df=4$，$P=0.674$，在 $\alpha=0.05$ 水平上未拒绝 $H_0$。
 \end{itemize}
-常见原因包括样本量偏小、提取的因子数过多或过少、模型设定不当，或个别变量与其他变量高度共线。遇到 Heywood 解时，应检查变量间相关性、调整因子个数或改用更稳健的估计方法，而不应直接拿负方差结果作解释。
-\section{因子旋转}\label{sec:rotation}
-上述方法求出的是因子分析的初始解。有时初始因子不易解释，实际应用中常对负荷作正交变换，即旋转，以得到更简单的结构，便于因子解释。最常用的方法是方差最大（varimax）正交旋转。
+当然，$P>0.05$ 只表示当前样本没有提供反对两因子结构的充分证据，并不等于“证明模型绝对正确”——样本量极大时微不足道的偏离也会导致 $P<0.05$，而样本量很小时检验效能又太低。本例残差相关的最大绝对值仅为 0.030，各变量共性方差在 0.36--0.62 之间，且两个因子分别清晰指向“数学能力”与“文史能力”，多方证据相互印证，才说明两因子模型合适。
 
-在保持因子间正交、各变量共性方差不变的条件下，使负荷结构尽量简单：每一列的平方负荷尽量两极分化，接近0或接近1。采用Kaiser标准化时，令$h_i^2=\sum_{j=1}^kl_{ij}^2$，规范化负荷为$\tilde l_{ij}=l_{ij}/h_i$，即把每行化为单位长度。varimax选择正交阵$T$，使各列规范化平方负荷的方差之和
+\subsection{主因子法与迭代主因子法}
+主成分法粗暴地把对角线上的 1 全当成公共方差，最大似然法又要求数据服从多元正态分布。有没有一种介于两者之间、既扣除特殊方差又不强求正态分布的方法？这就是\textbf{主因子法}（principal axis factoring，PAF）及其迭代版本。其步骤非常直白：
+\begin{enumerate}
+\item \textbf{估计共性方差初值}：不再把对角线设为 1，而是先给每个变量估计一个初始共性方差 $h_i^{2(0)}$。最常用的是\textbf{复相关系数平方}（squared multiple correlation，SMC），即 $x_i$ 对其余 $p-1$ 个变量作多重线性回归的决定系数 $R_i^2$，可由相关阵逆矩阵对角元 $r^{ii}=(R^{-1})_{ii}$ 一步算出：
 \[
-V=\sum_{j=1}^k\left[\frac1p\sum_{i=1}^p\tilde l_{ij}^{\,4}-\Bigl(\frac1p\sum_{i=1}^p\tilde l_{ij}^{\,2}\Bigr)^2\right]
+h_i^{2(0)}=1-\frac{1}{r^{ii}}.
 \]
-达到最大，求得$T$后再把各行乘回$h_i$。R的\texttt{varimax()}默认\texttt{normalize = TRUE}，即采用Kaiser标准化。从几何观点看，正交旋转保持原坐标轴的正交性，对其进行旋转。
+（当 $R$ 接近奇异时，也可用该变量与其他变量相关系数绝对值的最大值作为初值。）
+\item \textbf{构造约相关阵}：用 $h_i^{2(0)}$ 替换 $R$ 的主对角元，得到约相关阵 $R_h=R-\widehat\Psi^{(0)}$。
+\item \textbf{求主因子解}：对约相关阵 $R_h$ 求特征值和特征向量，取前 $k$ 个正特征值对应的 $\widehat L=(\sqrt{\lambda_1}e_1,\ldots,\sqrt{\lambda_k}e_k)$。若就此止步，称为\textbf{非迭代主因子法}。
+\item \textbf{迭代更新}：用新算出的负荷更新共性方差 $h_i^{2(t+1)}=\sum_{j=1}^k \widehat l_{ij}^{2}$ 及 $\widehat\psi_i^{(t+1)}=1-h_i^{2(t+1)}$，代回第 2 步反复求解，直至相邻两次迭代的最大变动 $\max_i|h_i^{2(t+1)}-h_i^{2(t)}|$ 小于预设容许误差（如 $10^{-4}$），称为\textbf{迭代主因子法}。
+\end{enumerate}
+
+\Note{迭代主因子法收敛时，等价于使非对角残差平方和最小的未加权最小二乘（ULS）解；最大似然法则是在正态似然框架下按 $1/\psi_i$ 加权拟合相关结构。两者思路接近但权重不同，且都可能遇到下面的 Heywood 现象。}
+
+为便于横向把握，将四种主要因子提取方法的核心特点归纳如下：
+\begin{center}\small
+\begin{tabular}{llll>{\raggedright\arraybackslash}p{4.3cm}}\toprule
+\textbf{估计方法}&\textbf{对角线处理}&\textbf{分布假定}&\textbf{拟合检验}&\textbf{主要特点}\\\midrule
+主成分法（PC）&保留原对角元 1&无&不可&计算快、不现负方差，但易高估负荷\\
+非迭代主因子法&用 SMC 初值替换&无&不可&避免负荷虚高，无需迭代\\
+迭代主因子法&迭代更新共性方差&无&不可&等价于最小化非对角残差平方和\\
+最大似然法（ML）&联合极大似然估计&多元正态&可（$df>0$）&具尺度不变性，可做 $\chi^2$ 检验\\\bottomrule
+\end{tabular}
+\end{center}
+
+\subsubsection{Heywood现象}
+采用最大似然法或迭代主因子法时，偶尔会出现个别变量的估计共性方差 $h_i^2\geqslant 1$（即特殊方差 $\widehat\psi_i\leqslant 0$）的异常情形，称为\textbf{Heywood 现象}（或方差溢出）。分析时须区分两类情况：
+\begin{itemize}
+\item \textbf{边界解}（$\widehat\psi_i=0$，即 $h_i^2=1$）：参数落在合法空间的边界上，意味着该变量声称被公因子 100\% 解释而毫无误差，此时相应的标准误与假设检验均不可靠（部分统计软件会自动给 $\psi_i$ 设置如 0.005 的正下界，遇到边界解时便停在该下界处）。
+\item \textbf{不容许解}（$\widehat\psi_i<0$，即 $h_i^2>1$）：方差估计为负数，已越出参数空间，属于无效解（improper solution），绝不能直接解释。
+\end{itemize}
+常见诱因包括样本量偏小、提取的因子数过多或过少、模型设定不当，或个别变量与其他变量高度共线。遇到 Heywood 现象时，应检查变量间共线性、重新权衡因子个数或改用更稳健的估计方法，切忌把负特殊方差的结果原样写入结论。
+
+\subsubsection{因子个数的综合判定}
+确定保留多少个公因子 $k$ 是探索性因子分析最关键的决策，切忌迷信单一数字，应综合六条线索：
+\begin{enumerate}
+\item \textbf{特征值 $>1$（Kaiser 准则）}与\textbf{碎石图拐点}：提供初步候选范围；
+\item \textbf{累计方差贡献率}：一般希望达到较高比例，但须结合领域特征（心理学与社会医学量表常在 50\%--70\%）；
+\item \textbf{自由度上限与最大似然拟合检验}：须满足 $df=[(p-k)^2-p-k]/2>0$，且结合 $\chi^2$ 检验与样本量权衡；
+\item \textbf{残差相关阵}：检查非对角残差是否普遍足够小（如多数低于 0.05）；
+\item \textbf{专业可解释性与简洁性}：每个保留的因子最好至少有 2--3 个高负荷指标支撑，避免出现只靠单个变量撑起的“孤立因子”或引发 Heywood 现象。
+\end{enumerate}
+
+\section{因子旋转}\label{sec:rotation}
+上述方法求出的只是因子分析的\textbf{初始解}。初始解为了数学求解方便，第一因子往往与几乎所有变量都有中等偏高的负荷，后续因子又呈现正负交错，很难说出鲜明的专业含义。既然因子坐标轴方向不唯一，实际分析中常对负荷矩阵做\textbf{旋转}（rotation），使每个变量尽量只在一个因子上有高负荷、在其余因子上负荷接近 0——这种清晰的布局称为\textbf{简单结构}（simple structure）。
+
+\subsection{方差最大正交旋转（Varimax）}
+最常用的正交旋转方法是\textbf{方差最大正交旋转}（varimax）：在保持各公因子彼此正交、且每个变量的共性方差 $h_i^2$ 丝毫不变的前提下，寻找正交矩阵 $T$（$TT\trans=T\trans T=I_k$），使旋转后负荷矩阵 $L^*=LT$ 每一列的平方负荷尽量两极分化（要么接近 1，要么接近 0）。
+
+为了防止共性方差较大的变量主导旋转方向，通常先作 \textbf{Kaiser 标准化}：令 $\tilde l_{ij}=l_{ij}/h_i$（把每一行缩放到单位长度），选择正交阵 $T$ 使各列规范化平方负荷的方差之和达到最大：
+\[
+V=\sum_{j=1}^k\left[\frac1p\sum_{i=1}^p\tilde l_{ij}^{\,4}-\Bigl(\frac1p\sum_{i=1}^p\tilde l_{ij}^{\,2}\Bigr)^2\right].
+\]
+求出最优 $T$ 后再将各行乘回 $h_i$。从几何上看，正交旋转相当于把互相垂直的因子坐标轴整体刚性转动一个角度，让坐标轴尽量穿过变量点的聚集方向。
+
 \Example{例5\quad 六门课成绩的方差最大正交旋转}
-利用220名男生六门课成绩的相关矩阵，用最大似然法作因子分析，并作方差最大正交旋转。
-\begin{code}
-out1 \ROperator{<-} \RFunction{factanal}(covmat \ROperator{=} R, factors \ROperator{=} \RNumber{2}, n.obs \ROperator{=} \RNumber{220}, rotation \ROperator{=} \RString{"none"})
-\RFunction{loadings}(out1)
-out2 \ROperator{<-} \RFunction{factanal}(covmat \ROperator{=} R, factors \ROperator{=} \RNumber{2}, n.obs \ROperator{=} \RNumber{220}, rotation \ROperator{=} \RString{"varimax"})
-\RFunction{print}(\RFunction{loadings}(out2), cutoff \ROperator{=} \RNumber{0})   \RComment{\# 默认 cutoff = 0.1 会隐藏小负荷}
-\end{code}
+对例 2（220 名男生六门课成绩）的最大似然两因子初始解实施方差最大正交旋转，旋转前后的负荷矩阵与方差贡献对比见表\ref{tab:rot}。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
 \captionof{table}{旋转前后的负荷矩阵及方差贡献}\label{tab:rot}
@@ -373,24 +365,25 @@ out2 \ROperator{<-} \RFunction{factanal}(covmat \ROperator{=} R, factors \ROpera
 盖尔语 & 0.553 & 0.429 & 0.235 & 0.659\\
 英语 & 0.568 & 0.288 & 0.323 & 0.549\\
 历史 & 0.392 & 0.450 & 0.088 & 0.590\\
-算术 & 0.740 & -0.273 & 0.771 & 0.170\\
-代数 & 0.724 & -0.211 & 0.724 & 0.213\\
-几何 & 0.595 & -0.132 & 0.572 & 0.210\\
+算术 & 0.740 & $-0.273$ & 0.771 & 0.170\\
+代数 & 0.724 & $-0.211$ & 0.724 & 0.213\\
+几何 & 0.595 & $-0.132$ & 0.572 & 0.210\\\midrule
 载荷平方和 & 2.209 & 0.606 & 1.612 & 1.203\\
 方差贡献比例 & 0.368 & 0.101 & 0.269 & 0.201\\
 累积贡献比例 & 0.368 & 0.469 & 0.269 & 0.469\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
+\Note{旋转前，初始 $f_1$ 在六门课上全为正负荷（0.39--0.74），初始 $f_2$ 呈文史正、数学负的对立；旋转后格局豁然开朗：$f_1$ 集中在算术（0.771）、代数（0.724）、几何（0.572），可命名为\textbf{数学因子}；$f_2$ 集中在盖尔语（0.659）、历史（0.590）、英语（0.549），可命名为\textbf{文史因子}。部分统计软件默认会隐藏绝对值小于 0.1 的微小负荷（如历史在旋转 $f_1$ 上的 0.088），完整核对共性方差时应保留全表数值。}
 
-\Note{旋转后，$f_1$为数学因子，$f_2$为文史因子。表中历史在旋转后$f_1$上的负荷0.088，在默认输出中因\texttt{print()}的\texttt{cutoff = 0.1}而显示为空白，此处补出。}
-\begin{zm}[旋转不改变拟合]
-设$T$为正交阵，$L^*=LT$，则
+\begin{zm}[正交旋转不改变模型拟合与共性方差]
+设 $T$ 为 $k\times k$ 正交阵（$TT\trans=I$），旋转后负荷阵为 $L^*=LT$，则
 \[
 L^*L^{*\mathsf T}=LTT\trans L\trans=LL\trans.
 \]
-所以$\widehat\Sigma=LL\trans+\Psi$、残差阵、似然值和$\chi^2$检验都不变；$LL\trans$的对角元即共性方差$h_i^2$，也不变。
+因此，约相关阵 $LL\trans$、模型协方差阵 $\widehat\Sigma=LL\trans+\Psi$、残差相关阵 $E$、对数似然值与 $\chi^2$ 拟合检验\textbf{全部保持不变}；$LL\trans$ 的主对角元即各变量的共性方差 $h_i^2$ 同样丝毫不变。
 \end{zm}
-各列平方和（因子贡献）则可以改变，即公因子解释的方差在因子间重新分配。本例总共性方差$2.209+0.606=1.612+1.203=2.815$保持不变，旋转后两个因子的贡献更均衡。
+
+那旋转到底改变了什么？改变了\textbf{各因子的方差贡献（列平方和）在因子之间的分配}！本例中，总共性方差 $2.209+0.606=1.612+1.203=2.815$（累积贡献比例 46.9\%）纹丝不动，但旋转把原本过度集中在 $f_1$ 上的变异更均衡地分给了数学与文史两个因子（26.9\% 与 20.1\%）。
 
 \begin{sikao}[为什么可以“随便转”？因子旋转的统计依据]
 初学者第一次见因子旋转，常常会犯嘀咕：把系数转来转去，算不算篡改结果？答案是\textbf{完全不算}——旋转前后的两组负荷矩阵在统计上完全等价。
@@ -399,77 +392,104 @@ L^*L^{*\mathsf T}=LTT\trans L\trans=LL\trans.
 
 当然，给旋转后的因子起名字带有主观色彩，探索性因子分析得到的维度划分，最好借助专业理论或在独立样本上用验证性因子分析进一步核实。
 \end{sikao}
-求varimax的正交阵$T$一般只能用迭代法。当$k=2$时，可以精确求出$2\times2$正交变换矩阵$T$：
+
+一般而言，求多因子方差最大正交阵 $T$ 需要迭代优化；当 $k=2$ 时，$T$ 就是二维旋转矩阵：
 \[
 T_{\text{顺时针}}=\begin{bmatrix}\cos\theta&\sin\theta\\-\sin\theta&\cos\theta\end{bmatrix},\qquad
 T_{\text{逆时针}}=\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix}.
 \]
-\begin{code}
-out2\ROperator{\$}rotmat
-\RFunction{acos}(\RNumber{0.8420397}) \ROperator{/} pi \ROperator{*} \RNumber{180}
-\RFunction{asin}(\RNumber{0.5394156}) \ROperator{/} pi \ROperator{*} \RNumber{180}
-\end{code}
+对六门课例求得精确旋转矩阵为
 \[
-T=\begin{bmatrix}0.8420397&0.5394156\\-0.5394156&0.8420397\end{bmatrix},\qquad
-\theta=32.64386^\circ\quad(\arccos),\quad32.64387^\circ\quad(\arcsin).
+T=\begin{bmatrix}0.8420397&0.5394156\\-0.5394156&0.8420397\end{bmatrix},
 \]
+对应顺时针旋转 $\theta=\arccos(0.8420397)=32.64^\circ$，几何效果一目了然（见下图）。
 \begin{figure}[!htbp]\centering
 \begin{tikzpicture}\begin{axis}[width=9.6cm,height=8cm,xmin=-1.05,xmax=1.05,ymin=-1.05,ymax=1.05,axis equal image,xlabel={$L_{\cdot1}$},ylabel={$L_{\cdot2}$},xtick={-1,-.5,0,.5,1},ytick={-1,-.5,0,.5,1}]\addplot[only marks,mark=*,mark size=2.6pt,Ink] coordinates {(0.553,0.429) (0.568,0.288) (0.392,0.45) (0.74,-0.273) (0.724,-0.211) (0.595,-0.132)};\addplot[Muted,line width=.6pt,->] coordinates {(-1,0) (1,0)};\addplot[Muted,line width=.6pt,->] coordinates {(0,-1) (0,1)};\addplot[Brick,densely dashed,line width=1pt] coordinates {(-1,.64060594) (1,-.64060594)};\addplot[Forest,densely dashed,line width=1pt] coordinates {(-.64060594,-1) (.64060594,1)};\end{axis}\end{tikzpicture}
-\caption{六门课因子负荷与正交旋转（$32.64386^\circ$）}
+\caption{六门课因子负荷与正交旋转（$32.64^\circ$）}
 \end{figure}\FloatBarrier
 
+\subsection{斜交旋转：模式矩阵、结构矩阵与因子相关阵}
+正交旋转强迫公因子之间永远保持垂直（相关系数为 0）。但在医学与心理测量里，潜在维度彼此相关才是常态——比如上面六门课中，“数学能力”和“文史能力”往往正相关；医院满意度量表里，“医疗技术”与“服务态度”也常呈中度正相关。如果强行正交旋转，坐标轴可能穿不过变量点群的中心，导致交叉负荷居高不下。
+
+此时可放宽正交约束，采用\textbf{斜交旋转}（oblique rotation，如 Promax、Direct Oblimin），允许旋转后的公因子之间存在相关，记因子相关矩阵为 $\Phi=\cov(F)$（对角元仍为 1，非对角元可不为 0）。斜交模型下协方差结构变为
+\[
+\Sigma=L\Phi L\trans+\Psi.
+\]
+一旦公因子彼此相关，原本在正交模型里合二为一的“负荷系数”就分化为两张截然不同的矩阵，看斜交输出时务必分清：
+\begin{center}\small
+\begin{tabular}{ll>{\raggedright\arraybackslash}p{7.4cm}}\toprule
+\textbf{矩阵名称}&\textbf{数学表达式}&\textbf{统计含义与用途}\\\midrule
+\textbf{模式矩阵}（Pattern matrix）&$L$&回归系数（偏效应）：控制其他公因子后，某因子对变量的直接权重，\textbf{用于命名因子}\\
+\textbf{结构矩阵}（Structure matrix）&$S=L\Phi$&零阶相关系数矩阵：变量与各公因子的简单相关系数（含因子间间接关联）\\
+\textbf{因子相关矩阵}&$\Phi=\cov(F)$&反映各公因子两两之间的相关强弱\\\bottomrule
+\end{tabular}
+\end{center}
+注意两点细节：第一，当因子正交（$\Phi=I$）时，$S=L\Phi=L$，模式矩阵与结构矩阵完全重合；第二，斜交旋转同样不改变总模型拟合与各变量的共性方差 $h_i^2$，但此时共性方差等于 $(L\Phi L\trans)_{ii}$（即模式矩阵与结构矩阵对应行元素乘积之和 $\sum_j l_{ij}s_{ij}$），\textbf{不再等于模式矩阵的行平方和} $\sum_j l_{ij}^2$。实际应用中，若斜交旋转算出的因子间相关系数都很微弱（如绝对值均低于 0.2--0.3），说明正交假定足够近似，通常会退回更简洁的正交旋转解。
+
 \section{因子得分}
-公共因子的估计，即因子得分，是对不可观测、抽象但有实际意义的随机变量的估计。
-\subsection{估计方法}
-\paragraph{Bartlett法} 给定$L$和$\Psi$，把个体的因子值$f$当作待估参数，使加权残差平方和
+前几节都在研究“变量”层面的结构——确定有几个公因子、每个公因子代表什么专业维度。可如果研究者进一步想给每一位受试者打分（比如算出每位体检者的“体型因子得分”与“血压因子得分”，用于分群或纳入后续分析），就需要估计每个个体的公因子取值，即\textbf{因子得分}（factor scores）。
+
+与主成分得分不同，在因子模型 $x^*=Lf+u$ 里，未知的潜变量与特殊因子合起来共有 $k+p$ 个，远多于方程个数 $p$，因此\textbf{无法像主成分那样精确解出个体因子值}，只能借助统计准则去估计或预测。
+
+\subsection{两种经典估计方法}
+\paragraph{Bartlett法（加权最小二乘法）}
+给定估计好的 $L$ 与 $\Psi$，把该个体的因子值 $f$ 视作未知常数参数，类似回归估计，寻找 $f$ 使按特殊方差倒数加权的残差平方和
 \[
 Q(f)=(x^*-Lf)\trans\Psi^{-1}(x^*-Lf)
 \]
-最小，权重为特殊方差的倒数。一阶条件为$\partial Q/\partial f=-2L\trans\Psi^{-1}(x^*-Lf)=0$，解得
+最小（特殊方差越小的指标精度越高，赋予权重越大）。令导数 $\partial Q/\partial f=-2L\trans\Psi^{-1}(x^*-Lf)=0$，解得
 \begin{equation}
 \widehat f_b=(L\trans\Psi^{-1}L)^{-1}L\trans\Psi^{-1}x^*.
 \end{equation}
-这就是以$\Psi^{-1}$为权的加权最小二乘回归。若进一步假定$x^*\mid f\sim N(Lf,\Psi)$，$Q(f)$就是$-2\times$对数似然（相差常数），$\widehat f_b$也是$f$的极大似然估计。这一“极大似然”解释仅限于给定$L$、$\Psi$的正态条件模型。它条件无偏：$\E(\widehat f_b\mid f)=f$。
-\paragraph{Thomson法（回归法）} 把$f$当作随机变量，$\E f=0$，$\cov(f)=I$，$\cov(f,x^*)=L\trans$，$\cov(x^*)=\Sigma=LL\trans+\Psi$。使$\E\|f-Ax^*\|^2$最小的线性预测为$A=\cov(f,x^*)\cov(x^*)^{-1}=L\trans\Sigma^{-1}$，即
+若进一步假定 $x^*\mid f\sim N(Lf,\Psi)$，最小化 $Q(f)$ 等价于最大化条件对数似然，$\widehat f_b$ 也是给定 $(L,\Psi)$ 条件下 $f$ 的最大似然估计。它的突出优点是\textbf{条件无偏}：$\E(\widehat f_b\mid f)=f$，但估计方差相对较大。
+
+\paragraph{Thomson法（回归法）}
+把 $f$ 视作随机变量，已知 $\E f=0$、$\cov(f)=I$、$\cov(f,x^*)=L\trans$、$\cov(x^*)=\Sigma=LL\trans+\Psi$。寻找线性预测 $Ax^*$ 使均方预测误差 $\E\|f-Ax^*\|^2$ 最小，最优系数矩阵为 $A=\cov(f,x^*)\cov(x^*)^{-1}=L\trans\Sigma^{-1}$，即
 \begin{equation}
 \widehat f_t=L\trans\Sigma^{-1}x^*=(I+L\trans\Psi^{-1}L)^{-1}L\trans\Psi^{-1}x^*.
 \end{equation}
-\begin{zm}[两种写法相等]
-$(I+L\trans\Psi^{-1}L)L\trans=L\trans+L\trans\Psi^{-1}LL\trans=L\trans\Psi^{-1}(\Psi+LL\trans)=L\trans\Psi^{-1}\Sigma$。左乘$(I+L\trans\Psi^{-1}L)^{-1}$、右乘$\Sigma^{-1}$即得。
+\begin{zm}[回归法两种写法等价]
+注意到 $(I+L\trans\Psi^{-1}L)L\trans=L\trans+L\trans\Psi^{-1}LL\trans=L\trans\Psi^{-1}(\Psi+LL\trans)=L\trans\Psi^{-1}\Sigma$。左乘 $(I+L\trans\Psi^{-1}L)^{-1}$、右乘 $\Sigma^{-1}$，立得 $L\trans\Sigma^{-1}=(I+L\trans\Psi^{-1}L)^{-1}L\trans\Psi^{-1}$。
 \end{zm}
-$\widehat f_t$是最优线性预测；若$(f,x^*)$服从联合正态分布，它就是条件期望$\E(f\mid x^*)$，预测误差的协方差阵为$\cov(f-\widehat f_t)=I-L\trans\Sigma^{-1}L$。Thomson得分向0收缩，条件有偏，但均方误差比Bartlett得分小；Bartlett得分条件无偏，方差较大。
-\Note{可以使用旋转前或旋转后的因子。无论哪种方法，因子得分都只是预测值，含有预测误差，并不是个体真实的因子值；实际计算时$L$、$\Psi$又用估计值代替。把得分当作无误差的变量再放进回归等分析，会低估不确定性。}
-计算个体得分需要每个人的标准化观测值$x^*$。只有相关矩阵时，只能算出得分系数$L\trans R^{-1}$，算不出个体得分；R中\texttt{factanal(x = 原始数据, scores = "regression")}可以给出得分，\texttt{factanal(covmat = R)}则不能。
-\Example{例6\quad 计算因子得分}
-测定742名正常人的收缩压、舒张压、体重、腰围和臀围五个指标，从相关阵出发用主成分法作因子分析，作方差最大正交旋转，并计算回归法因子得分。原始数据为课程文件\texttt{exp2forMLE.sav}（742行，变量\texttt{ssy}、\texttt{szy}、\texttt{tz}、\texttt{yw}、\texttt{tw}），例3也用这份数据。
-\begin{code}
-da \ROperator{<-} foreign\ROperator{::}\RFunction{read.spss}(\RString{"exp2forMLE.sav"}, to.data.frame \ROperator{=} \RKeyword{TRUE})
-R \ROperator{<-} \RFunction{cor}(da); e \ROperator{<-} \RFunction{eigen}(R)                \RComment{\# 特征值 3.09, 1.25, 0.34, ...}
-L \ROperator{<-} e\ROperator{\$}vectors[, \RNumber{1}\ROperator{:}\RNumber{2}] \ROperator{\%*\%} \RFunction{diag}(\RFunction{sqrt}(e\ROperator{\$}values[\RNumber{1}\ROperator{:}\RNumber{2}]))   \RComment{\# 主成分解}
-L \ROperator{<-} \RFunction{unclass}(\RFunction{varimax}(L)\ROperator{\$}loadings)          \RComment{\# 方差最大旋转}
-F \ROperator{<-} \RFunction{scale}(da) \ROperator{\%*\%} \RFunction{solve}(R) \ROperator{\%*\%} L         \RComment{\# 回归法：每行为 t(L) R^\{-1\} x*}
-\end{code}
-旋转后第一因子在体重、腰围、臀围上的负荷为0.93～0.95，为体型因子；第二因子在收缩压、舒张压上的负荷约0.88～0.89，为血压因子。
+回归法得分 $\widehat f_t$ 是最小均方误差的线性预测；若 $(f,x^*)$ 联合服从多元正态分布，它恰好就是条件期望 $\E(f\mid x^*)$，预测误差协方差阵为 $\cov(f-\widehat f_t)=I-L\trans\Sigma^{-1}L$。与 Bartlett 法对比：
+\begin{center}\small
+\begin{tabular}{ll>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}}\toprule
+\textbf{评分方法}&\textbf{核心公式}&\textbf{统计性质}&\textbf{特点权衡}\\\midrule
+Bartlett 法&$(L\trans\Psi^{-1}L)^{-1}L\trans\Psi^{-1}x^*$&条件无偏（$\E(\widehat f_b\mid f)=f$）&无偏但方差较大\\
+Thomson 回归法&$L\trans\Sigma^{-1}x^*$&最小均方预测误差（向 0 收缩）&条件有偏，但总均方误差更小\\\bottomrule
+\end{tabular}
+\end{center}
+
+\Note{关于因子得分的三条实务提醒：(1) 旋转前与旋转后的因子均可计算得分，旋转后的得分更利于专业解读；(2) \textbf{必须拥有原始个体数据才能算出个体得分}——若手里只有相关矩阵 $R$，可以算出因子得分系数矩阵 $L\trans R^{-1}$，但算不出任何人的具体得分；若要为新个体评分，须先用建模样本的均数和标准差把新个体指标标准化为 $x^*$，再乘以得分系数；(3) 无论哪种方法，因子得分都只是含预测误差的估计值，并非潜变量真值，直接把得分当作无误差自变量放进后续回归分析会低估不确定性。}
+
+\Example{例6\quad 血压与体型指标的因子分析与得分计算}
+对例 3 中 742 名正常人的收缩压、舒张压、体重、腰围和臀围五个指标，从相关阵出发用主成分法提取 2 个公因子（前三个特征值分别为 3.09、1.25、0.34，前两因子累计贡献率达 86.8\%），作方差最大正交旋转后计算回归法因子得分。
+
+旋转后的负荷结构非常明朗：第一公因子在体重、腰围、臀围上的负荷高达 0.93--0.95，清晰代表\textbf{体型因子}；第二公因子在收缩压、舒张压上的负荷约 0.88--0.89，清晰代表\textbf{血压因子}。随后将每位受试者的 5 项标准化测量向量 $x_i^*$ 乘以回归得分系数矩阵 $L\trans R^{-1}$，即可得到 742 人各自的体型得分与血压得分，用两个互不相关的综合潜变量概括原本的五项生理指标。
+
+最后补充一个方法定位：本章讨论的是事先不限定“哪个指标归哪个因子”、由数据驱动发现潜结构的\textbf{探索性因子分析}（EFA）。如果研究者基于专业理论或前期 EFA 结果，已经明确提出“某几题只测维度一、另几题只测维度二”的假设，想在新样本上严格检验这套理论结构，则应转向结构方程模型框架下的\textbf{验证性因子分析}（CFA）。
 
 \begin{chaptersummary}{本章小结：因子分析}
-研究目的&用少数不可观测的公因子解释多个观测变量之间的相关（协方差结构），并给公因子以专业解释\\
-统计模型&$x^*=Lf+u$，$\cov(f)=I$，$\cov(u)=\Psi$为对角阵，$\cov(f,u)=0$；于是$\Sigma=LL\trans+\Psi$\\
-主要条件&变量间有相关且存在共同因子结构（KMO、Bartlett检验作参考）；ML法及其拟合检验要求多元正态、样本量足够；$df>0$模型才可检验\\
-结果解释&负荷（标准化、正交时即相关系数）、共性方差$h_i^2$、因子贡献、残差相关阵；旋转只重新分配贡献，不改变拟合\\
-常见误用&把特殊因子“互不相关”说成“独立”；只凭特征值大于1或$P>0.05$定因子数；忽视Heywood解；把84\%之类的贡献率当作相关结构拟合良好；以为只有相关矩阵也能算个体得分；把得分当作无误差的真值\\
+研究目的&用少数不可观测的公因子解释多个观测变量之间的相关（协方差结构），并赋予公因子清晰的专业含义\\
+统计模型&正交模型 $x^*=Lf+u$，$\cov(f)=I$，$\cov(u)=\Psi$ 为对角阵，$\cov(f,u)=0$，导出 $\Sigma=LL\trans+\Psi$；斜交模型推广为 $\Sigma=L\Phi L\trans+\Psi$\\
+主要条件&变量间存在共同因子结构（KMO、Bartlett 检验作参考）；ML 法及其拟合检验要求多元正态、样本量足够，且 $df=[(p-k)^2-p-k]/2>0$ 才可检验\\
+结果解释&正交时负荷即变量与因子的相关系数，行平方和为共性方差 $h_i^2$，列平方和为因子贡献；斜交时须区分模式矩阵 $L$、结构矩阵 $S=L\Phi$ 与因子相关阵 $\Phi$；旋转只重分贡献，不改总拟合\\
+常见误用&把特殊因子“互不相关”说成“独立”；只凭特征值 $>1$ 或 $P>0.05$ 定因子数；忽视 Heywood 解；把高贡献率当作相关结构拟合良好；混淆斜交旋转的模式矩阵与结构矩阵；以为仅有相关矩阵也能算个体得分；把因子得分当无误差真值\\
 \end{chaptersummary}
 
 \begin{fuxi}[复习题]
 \begin{enumerate}
-\item 标准化变量的正交因子模型中，某变量在两个因子上的负荷为0.6和0.5，计算其共性方差与特殊方差。\\
-\textit{答：共性方差$0.36+0.25=0.61$，特殊方差$0.39$。}
-\item $p=6$个变量取$k=2$个因子，计算最大似然因子分析拟合优度检验的自由度。\\
-\textit{答：$[(6-2)^2-6-2]/2=4$。}
-\item 列出因子旋转前后保持不变的量与发生变化的量。\\
-\textit{答：共性方差、$LL\trans$、残差阵、似然值与$\chi^2$检验不变；负荷矩阵和各因子贡献（列平方和）会变，总贡献不变。}
-\item 主成分法因子分析中第一因子的贡献率为84\%，说明这一数值能否用于判断单因子模型的拟合程度。\\
-\textit{答：不能。贡献率反映对角线上的方差，拟合程度需看非对角线的残差相关是否足够小；采用最大似然法时还可作$\chi^2$检验。}
+\item 标准化变量的正交因子模型中，某变量在两个因子上的负荷分别为 0.6 和 0.5，计算其共性方差与特殊方差。\\
+\textit{答：共性方差 $h^2=0.6^2+0.5^2=0.61$，特殊方差 $\psi=1-0.61=0.39$。}
+\item $p=6$ 个变量提取 $k=2$ 个因子，计算最大似然因子分析拟合优度检验的自由度；若提取 $k=3$ 个因子能否作拟合优度检验？\\
+\textit{答：$k=2$ 时 $df=[(6-2)^2-6-2]/2=4$；$k=3$ 时 $df=[(6-3)^2-6-3]/2=0$，模型刚好饱和，无法作拟合优度检验。}
+\item 列出正交因子旋转前后保持不变的量与发生变化的量。\\
+\textit{答：约相关阵 $LL\trans$、各变量共性方差 $h_i^2$、特殊方差 $\psi_i$、残差相关阵、似然值、拟合优度 $\chi^2$ 检验以及总共性方差保持不变；负荷矩阵 $L$ 与各因子的单独方差贡献（列平方和）会发生变化。}
+\item 简述斜交旋转中模式矩阵、结构矩阵与因子相关矩阵的区别。\\
+\textit{答：模式矩阵 $L$ 刻画控制其他公因子后某因子对变量的偏效应，用于解释和命名因子；结构矩阵 $S=L\Phi$ 是变量与公因子的零阶简单相关系数矩阵；$\Phi$ 是公因子间的相关矩阵。正交旋转时 $\Phi=I$，前两者重合。}
+\item 主成分法因子分析中第一因子的方差贡献率为 84\%，说明这一数值能否用于判断单因子模型的拟合程度。\\
+\textit{答：不能。方差贡献率反映的是对角线总方差的解释比例，而因子分析模型拟合好坏取决于非对角线上的残差相关是否足够小；若用最大似然法，还应结合拟合优度 $\chi^2$ 检验综合判断。}
 \item 比较主成分分析与因子分析的根本区别。\\
-\textit{答：主成分分析是变量的线性变换，不设模型；因子分析是统计模型，假定公因子导致变量相关，并单独设特殊因子（误差）。}
+\textit{答：主成分分析是不设误差项的线性数据变换，目标是用正交组合最大化保留总方差；因子分析是潜变量统计模型，假定不可观测的公因子驱动变量间的相关性，并显式将每个变量的独有变异和误差分离进特殊因子 $u$。}
 \end{enumerate}
 \end{fuxi}

@@ -1,31 +1,45 @@
 \chapter{聚类分析}
-前两章都在给\textbf{变量}降维，从本章开始转向\textbf{样品}（观察对象）。聚类分析要做的事很直观：手里有一批没有标签的对象，怎么按相似程度把它们分成若干群？它与第 4 章判别分析最根本的区别就在“有没有现成标签”——聚类分析事前不知道谁属于哪类（无监督探索），类别是算法从数据里“分出来”的；判别分析手里先有一批已确诊的训练样本（有监督学习），目标是造一把尺子去判定新样本的归属。
+前两章都在给\textbf{变量}降维，从本章开始转向\textbf{样品}（观察对象）。聚类分析要做的事很直观：手里有一批没有标签的对象，怎么按相似程度把它们分成若干群？它与第 4 章判别分析最根本的区别就在“有没有现成标签”——聚类分析事前不知道谁属于哪类（\textbf{无监督探索}），类别是算法从数据里“分出来”的；判别分析手里先有一批已确诊的训练样本（\textbf{有监督学习}），目标是造一把尺子去判定新样本的归属。
 
 做聚类分析最需要建立的直觉是：\textbf{每一步选择都会改写最终分组}——选哪些变量、要不要标准化、用欧氏距离还是马氏距离、类间距离怎么算、切成几类，而且没有哪一个 $P$ 值能替你裁定“哪种分法才是真”。更要时刻提醒自己：聚类算法来者不拒，哪怕给你一团完全均匀分布的随机噪声，它也能照样切出几类、算出挺好看的类间平方和比例。所以聚类结果必须结合专业含义去审视，并借助轮廓系数、不同方法对比与重抽样稳定性来验真。
+
 \section{聚类分析}
-聚类分析（cluster analysis）是按相似性对观测或指标自动归类的探索性方法：对样品聚类称为\textbf{Q 型聚类}，对指标聚类称为\textbf{R 型聚类}。整套方法的第一块基石，就是根据变量的测量尺度把“像不像”数量化为距离或相似系数：
-\begin{center}\begin{tabular}{lll}\toprule
+\textbf{聚类分析}（cluster analysis）是按相似性将观测对象或指标自动归类的探索性多元方法，不要求总体服从正态分布，也不进行常规意义下的假设检验。按聚类的对象分为两类：
+\begin{itemize}
+\item \textbf{Q 型聚类}（对样品聚类）：把特征相近的观察对象（如患者、菌株、地区）归为一类；
+\item \textbf{R 型聚类}（对变量聚类）：把关联紧密的测量指标归为一类，常用于变量降维和优选代表性指标。
+\end{itemize}
+
+一次完整的聚类分析通常顺着四个步骤推进：\textbf{明确变量与预处理（是否标准化） $\to$ 选定距离或相似系数 $\to$ 选择聚类算法（层次或快速聚类） $\to$ 确定类数并评价稳定性与专业意义}。整套方法的第一块基石，就是根据变量的测量尺度把“像不像”数量化为距离或相似系数：
+\begin{center}\small
+\begin{tabular}{lll}\toprule
 {\bfseries 测量尺度}&{\bfseries 英文}&{\bfseries 常见变量与对应度量}\\\midrule
-间隔尺度&Scale&连续数值变量（默认，常用欧氏、马氏距离）\\
+间隔尺度&Scale&连续数值变量（常用欧氏距离、绝对值距离、马氏距离）\\
 有序尺度&Ordinal&等级变量（可先映射至 $[0,1]$ 或用 Spearman 相关）\\
 名义尺度&Nominal&无序分类变量（常用简单配合距离、Jaccard 距离）\\\bottomrule
-\end{tabular}\end{center}
+\end{tabular}
+\end{center}
+
 \section{样品间相似性的度量}
-每个样品可看成$p$维空间中的一个点，用距离度量样品间的相似程度。常用距离有欧氏距离、马氏距离、配合距离等。
+做 Q 型聚类时，每个样品可看作 $p$ 维空间里的一个点，用\textbf{距离}（越小越相似）或\textbf{相似系数}（越大越相似，常通过 $d_{ij}=1-s_{ij}$ 转为距离）来刻画样品间的亲疏关系。
+
 \subsection{明氏距离}
+对于连续数值变量，最常见的一族距离是\textbf{明氏距离}（Minkowski distance）：
 \begin{align}
 d_{ij}(q)&=\left[\sum_{k=1}^p|x_{ik}-x_{jk}|^q\right]^{1/q},&&\text{明氏距离},\\
 d_{ij}(2)&=\left[\sum_{k=1}^p(x_{ik}-x_{jk})^2\right]^{1/2},&&\text{欧氏距离},\\
-d_{ij}(1)&=\sum_{k=1}^p|x_{ik}-x_{jk}|,&&\text{绝对值距离},\\
+d_{ij}(1)&=\sum_{k=1}^p|x_{ik}-x_{jk}|,&&\text{绝对值距离（曼哈顿距离）},\\
 d_{ij}(\infty)&=\max_k|x_{ik}-x_{jk}|,&&\text{切比雪夫距离}.
 \end{align}
-其中$q\geqslant1$。$q<1$时三角不等式不再成立，上式不是距离。
+其中参数须满足 $q\geqslant 1$；当 $q<1$ 时三角不等式不再成立，上式不构成数学意义上的距离。$q=2$ 时的欧氏距离最符合日常空间直线距离直觉；$q=1$ 时的绝对值距离对单个维度的极端差值相对不敏感；$q=\infty$ 时的切比雪夫距离只盯住两样品在所有指标中差距最大的那一维。
+
 \Example{体重、胸围和往返跑数据}
+以 5 名受试者的体重（tz，kg）、胸围（xw，cm）和往返跑成绩（wfp，s）为例（表\ref{tab:cluster-raw}），三项指标单位不同、变异幅度各异，计算明氏距离前先对每个变量作 $Z$ 标准化（减均数、除标准差），得到标化数据（表\ref{tab:cluster-std}）。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{体重、胸围与往返跑数据}
+\captionof{table}{体重、胸围与往返跑数据}\label{tab:cluster-raw}
 \begin{tabular}{lrrr}\toprule
-{\bfseries 编号 }&{\bfseries  tz }&{\bfseries  xw }&{\bfseries  wfp}\\\midrule
+{\bfseries 编号 }&{\bfseries  体重 tz }&{\bfseries  胸围 xw }&{\bfseries  往返跑 wfp}\\\midrule
 1 & 72.0 & 87.0 & 14.5\\
 2 & 63.4 & 81.0 & 11.4\\
 3 & 54.1 & 82.5 & 12.2\\
@@ -34,35 +48,23 @@ d_{ij}(\infty)&=\max_k|x_{ik}-x_{jk}|,&&\text{切比雪夫距离}.
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\begin{code}
-da \ROperator{<-} \RFunction{data.frame}(tz \ROperator{=} \RFunction{c}(\RNumber{72.0, 63.4, 54.1, 79.9, 74.8}),
-                 xw \ROperator{=} \RFunction{c}(\RNumber{87.0, 81.0, 82.5, 95.0, 88.9}),
-                 wfp \ROperator{=} \RFunction{c}(\RNumber{14.5, 11.4, 12.2, 10.9, 13.9}))
-x \ROperator{<-} \RFunction{cbind}(\RFunction{scale}(da\ROperator{\$}tz), \RFunction{scale}(da\ROperator{\$}xw), \RFunction{scale}(da\ROperator{\$}wfp))
-x
-\end{code}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{标化后的数据}
+\captionof{table}{标化后的数据}\label{tab:cluster-std}
 \begin{tabular}{lrrr}\toprule
-{\bfseries 编号 }&{\bfseries  tz }&{\bfseries  xw }&{\bfseries  wfp}\\\midrule
+{\bfseries 编号 }&{\bfseries  体重 tz }&{\bfseries  胸围 xw }&{\bfseries  往返跑 wfp}\\\midrule
 1 & 0.3103518 & 0.0215711 & 1.2273947\\
-2 & -0.5342765 & -1.0569831 & -0.7543363\\
-3 & -1.4476536 & -0.7873446 & -0.2429219\\
-4 & 1.0862313 & 1.4596433 & -1.0739704\\
+2 & $-0.5342765$ & $-1.0569831$ & $-0.7543363$\\
+3 & $-1.4476536$ & $-0.7873446$ & $-0.2429219$\\
+4 & 1.0862313 & 1.4596433 & $-1.0739704$\\
 5 & 0.5853470 & 0.3631132 & 0.8438339\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\begin{code}
-d \ROperator{<-} \RFunction{dist}(x, \RString{"euclidean"}); d
-d \ROperator{<-} \RFunction{dist}(x, \RString{"manhattan"}); d
-d \ROperator{<-} \RFunction{dist}(x, \RString{"minkowski"}, p \ROperator{=} \RNumber{1}); d
-d \ROperator{<-} \RFunction{dist}(x, \RString{"maximum"}); d
-\end{code}
+基于表\ref{tab:cluster-std}的标化数据，依次算得 5 名受试者两两之间的欧氏距离、绝对值距离和切比雪夫距离（距离矩阵对称，以下仅列下三角）：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{欧氏距离}
+\captionof{table}{欧氏距离（$q=2$）}
 \begin{tabular}{lrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5}\\\midrule
 1 & 0.0000000 &  &  &  & \\
@@ -74,7 +76,7 @@ d \ROperator{<-} \RFunction{dist}(x, \RString{"maximum"}); d
 \end{minipage}\end{center}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{绝对值距离（同 $q=1$ 的明氏距离）}
+\captionof{table}{绝对值距离（$q=1$）}
 \begin{tabular}{lrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5}\\\midrule
 1 & 0.0000000 &  &  &  & \\
@@ -86,7 +88,7 @@ d \ROperator{<-} \RFunction{dist}(x, \RString{"maximum"}); d
 \end{minipage}\end{center}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{切比雪夫距离}
+\captionof{table}{切比雪夫距离（$q=\infty$）}
 \begin{tabular}{lrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5}\\\midrule
 1 & 0.0000000 &  &  &  & \\
@@ -97,47 +99,37 @@ d \ROperator{<-} \RFunction{dist}(x, \RString{"maximum"}); d
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\subsubsection{明氏距离的缺点}
+对比三张距离表可见，无论采用哪一种明氏距离，1 号与 5 号的距离都最小，2 号与 3 号次之，4 号则与其他人相距最远。
+
+\subsubsection{明氏距离的局限与标准化的隐含假定}
+明氏距离简洁直观，但有两条先天短板：
 \begin{enumerate}
-\item 未能去除量纲的影响。虽然可通过Z变换去除量纲影响，但Z变换相当于对空间按各维度的标准差进行压缩，改变原始变量的空间关系。
-\item 未考虑变量间相关性。相关程度高的变量较多，会使计算距离夸大样本间的疏离程度。
-\end{enumerate}
-\Note{有的资料称“\texttt{dist()}对数据中心化处理”，不确切。\texttt{dist()}直接按输入数据计算距离，既不中心化也不标准化。中心化是各变量减去同一常数，样品间的差值$x_{ik}-x_{jk}$不变，距离也不变；标准化则改变距离，需要事先用\texttt{scale()}完成，如本例。}
-标准化后的欧氏距离为
+\item \textbf{受量纲与尺度左右}：若不先处理量纲，数值范围大的变量会直接吞没范围小的变量。需要分清\textbf{中心化}与\textbf{标准化}的不同作用：中心化只是把所有变量减去各自均数，属于坐标系整体平移，两样品的差值 $x_{ik}-x_{jk}$ 丝毫不变，明氏距离也完全不变；\textbf{标准化}（除以标准差 $s_k$）则按各维标准差拉伸或压缩坐标轴，会实质改变样品间的距离与聚类结果。标准化后的欧氏距离为
 \[
 d_{ij}^{*}=\left[\sum_{k=1}^p\frac{(x_{ik}-x_{jk})^2}{s_k^2}\right]^{1/2},
 \]
-相当于给第$k$个变量加权$1/s_k^2$：方差大的变量被压低，方差小的变量被放大，使每个变量对平方距离的平均贡献相同（对所有样品对平均，每个变量的$(x_{ik}-x_{jk})^2/s_k^2$都等于2）。这种等权是否合理，要看各变量在专业上是否同等重要。
+相当于给第 $k$ 个变量的平方差加权 $1/s_k^2$：方差大的变量被压低，方差小的变量被放大，使每个变量对所有样品对平方距离的平均贡献恰好相等（均等于 2）。这种“各变量同等重要”的隐含假定是否合理，需要结合专业判断——如果某些变量本身主要是随机噪声，强行标准化反而会放大噪声的权重。
+\item \textbf{忽略变量间的相关性}：如果数据中塞入了多个高度相关的同质指标（如同时放入腰围、臀围、BMI、体脂率），明氏距离会把同一维度上的差距反复累加多遍，相当于无形中给这一组相关指标加了重权。
+\end{enumerate}
+
 \subsection{马氏距离}
-明氏距离特别是欧氏距离的缺点是未考虑指标间相关性。Mahalanobis提出马氏距离。当指标间协方差阵为单位阵时，马氏距离即欧氏距离。
+为了同时克服量纲不同与变量相关两大难题，Mahalanobis 提出了\textbf{马氏距离}（Mahalanobis distance）：
 \begin{equation}
 d_{ij}^2(M)=(X_i-X_j)\trans\Sigma^{-1}(X_i-X_j).
 \end{equation}
-马氏距离去除量纲影响的同时，也去除变量间相关性的影响。各坐标差的权重由协方差阵的逆矩阵$\Sigma^{-1}$确定的二次型给出，交叉项也参与加权，不是简单地以某个相关系数的倒数加权。但马氏距离也改变了样本间的空间关系。
+当总体协方差阵 $\Sigma=I$（各变量方差均为 1 且互不相关）时，马氏距离直接退化为欧氏距离。一般情形下，各坐标差的权重由逆协方差阵 $\Sigma^{-1}$ 决定的二次型给出，交叉项也会参与抵消相关变量之间的冗余重复。因此，\textbf{马氏距离具有线性变换不变性}——无论变量如何更换单位或是否先作 $Z$ 标准化，马氏距离完全相同。
 
-要求$\Sigma$正定，$\Sigma^{-1}$和对称平方根$\Sigma^{-1/2}$才存在。
-\begin{zm}[马氏距离即白化后的欧氏距离]
-令$Z=\Sigma^{-1/2}(X-\mu)$，则$\cov(Z)=\Sigma^{-1/2}\Sigma\Sigma^{-1/2}=I$，各分量方差为1且互不相关。对两个样品，$Z_i-Z_j=\Sigma^{-1/2}(X_i-X_j)$，故
+\begin{zm}[马氏距离即白化变换后的欧氏距离]
+设 $\Sigma$ 正定，则其对称平方根的逆矩阵 $\Sigma^{-1/2}$ 存在。令白化向量 $Z=\Sigma^{-1/2}(X-\mu)$，可得 $\cov(Z)=\Sigma^{-1/2}\Sigma\Sigma^{-1/2}=I$，即 $Z$ 的各分量方差全为 1 且两两互不相关。对任意两个样品，$Z_i-Z_j=\Sigma^{-1/2}(X_i-X_j)$，于是
 \[
 \|Z_i-Z_j\|^2=(X_i-X_j)\trans\Sigma^{-1/2}\Sigma^{-1/2}(X_i-X_j)=(X_i-X_j)\trans\Sigma^{-1}(X_i-X_j)=d_{ij}^2(M).
 \]
 \end{zm}
-实际计算用样本协方差阵$S$代替$\Sigma$。变量完全共线，或样本量不足（$n-1<p$）时，$S$不可逆，马氏距离无法计算；样本量小时即使可逆，$S^{-1}$也很不稳定。本例$n=5$、$p=3$，仅供演示。
-\begin{code}
-\RComment{\# mahalanobis distances}
-n \ROperator{<-} \RFunction{nrow}(da); S \ROperator{<-} \RFunction{cov}(da)
-d \ROperator{<-} \RFunction{matrix}(\RKeyword{NA}, n, n)
-\RKeyword{for} (i \RKeyword{in} \RNumber{1}\ROperator{:}n) \{
-  \RKeyword{for} (j \RKeyword{in} \RNumber{1}\ROperator{:}n) \{
-    a \ROperator{<-} \RFunction{as.matrix}(da[i, ] \ROperator{-} da[j, ])
-    d[i, j] \ROperator{<-} a \ROperator{\%*\%} \RFunction{solve}(S) \ROperator{\%*\%} \RFunction{t}(a)
-  \}
-\}
-d
-\end{code}
+
+实际应用中需用样本协方差阵 $S$ 替代 $\Sigma$。这引出了马氏距离的适用前提：\textbf{$S$ 必须正定可逆}。如果存在完全共线变量，或样本量不足（$n-1<p$），$S$ 不可逆，马氏距离无法计算；即便勉强可逆，样本量偏小时 $S^{-1}$ 的抽样波动也极大，还可能过度放大方差极小的噪声维度。表\ref{tab:cluster-mah}给出了前述 5 人资料（$n=5,p=3$，仅供原理演示）的平方马氏距离：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{平方马氏距离}
+\captionof{table}{体重、胸围与往返跑数据的平方马氏距离}\label{tab:cluster-mah}
 \begin{tabular}{lrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5}\\\midrule
 1 & 0.0000000 & 6.3819087 & 6.0675602 & 7.0421877 & 0.2554311\\
@@ -147,40 +139,42 @@ d
 5 & 0.2554311 & 5.7172888 & 6.0601518 & 4.7447623 & 0.0000000\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
+注意比较表\ref{tab:cluster-mah}与欧氏距离表：在标准化欧氏距离下 2 号和 3 号很近（1.08），但在马氏距离下二者反而变远（平方马氏距离 7.99），因为马氏距离对相关结构重新加权，改变了原样本空间的几何关系。
 
-\subsection{配合距离}
-对于分类变量，尤其是无序分类变量，使用配合距离度量样品间相似度。设两样品都有5个指标值：
+\subsection{分类变量与有序变量的样本间距离}
+当指标不再是连续数值，而是分类变量或等级变量时，直接算差值平方没有意义，必须改用基于“匹配程度”的配合距离。
+
+\subsubsection{无序分类变量的配合距离}
+设两样品在 $p$ 个无序多分类指标上的取值分别为 $S_1=(V,Q,S,T,K)$ 与 $S_2=(V,M,S,F,K)$。定义示性函数 $\kappa(x_{ik},x_{jk})$ 在取值相同时为 1、不同时为 0，则\textbf{简单配合相似度}与\textbf{配合距离}分别为
 \[
-S_1=(V,Q,S,T,K),\qquad S_2=(V,M,S,F,K).
+s_{ij}=\frac1p\sum_{k=1}^p\kappa(x_{ik},x_{jk})=\frac{m_{ij}}{p},\qquad d_{ij}=1-s_{ij},
 \]
-二者的配合相似度为
-\[
-s_{ij}=\frac{m_{ij}}{p}=\frac35=0.6,\qquad\text{配合距离}\ d_{ij}=1-s_{ij}=\frac25=0.4,
-\]
-其中$m_{ij}$为两样品取值相同的指标数，$p$为指标数；配合距离即取值不同的指标所占比例。
-\subsection{二分类变量的样本间距离}
-\begin{center}\begin{tabular}{c@{\qquad}cc}\toprule
-&{\bfseries Case $j=1$}&{\bfseries Case $j=0$}\\\midrule
-Case $i=1$&$(1,1)$：$A$&$(1,0)$：$C$\\
-Case $i=0$&$(0,1)$：$B$&$(0,0)$：$D$\\\bottomrule
+其中 $m_{ij}$ 为两样品取值相同的指标数。上例有 3 项相同、2 项不同，故相似度 $s_{12}=3/5=0.6$，配合距离 $d_{12}=1-0.6=0.4$（切忌把相似度 0.6 误作距离）。
+
+\subsubsection{二分类变量：简单配合距离与 Jaccard 距离}
+对于 $p$ 个 0--1 二分类变量，将任意两个样品 $i$ 与 $j$ 的逐项配对频数整理成四格表：
+\begin{center}\small\begin{tabular}{c@{\qquad}cc}\toprule
+&{\bfseries 样品 $j=1$}&{\bfseries 样品 $j=0$}\\\midrule
+样品 $i=1$&$(1,1)$：$A$&$(1,0)$：$C$\\
+样品 $i=0$&$(0,1)$：$B$&$(0,0)$：$D$\\\bottomrule
 \end{tabular}\end{center}
-简单配合（simple matching）相似度：
+记 $\sum L(A),\sum L(B),\sum L(C),\sum L(D)$ 分别为四类配对的指标个数（四者之和为 $p$）。二分类变量的关键分水岭在于：\textbf{两个样品同时取 0（即 $(0,0)$ 配对）算不算相似的证据？}
+\begin{itemize}
+\item \textbf{对称二值变量 $\longrightarrow$ 简单配合相似度（simple matching）}：0 和 1 两种取值地位对等（如性别男/女、居住地城/乡），共同取 0 与共同取 1 同样说明相似：
 \begin{equation}
-s_{ij}=\frac1p\sum_{k=1}^p\bigl[L(A)+L(D)\bigr].
+s_{ij}=\frac{\sum L(A)+\sum L(D)}{p},\qquad d_{ij}=1-s_{ij}.
 \end{equation}
-$L(\cdot)$为逻辑变量，取值0或1。
+\item \textbf{不对称二值变量 $\longrightarrow$ Jaccard 相似度}：1 表示具有某种较少见的特征或阳性症状，0 表示阴性或缺如。两名患者都没有某种罕见病症状，并不能证明他俩相似，因此 Jaccard 系数将 $(0,0)$ 配对彻底排除在分子分母之外：
+\begin{equation}
+s_{ij}=\frac{\sum L(A)}{\sum L(A)+\sum L(B)+\sum L(C)}=\frac{\sum L(A)}{p-\sum L(D)},\qquad d_{ij}=1-s_{ij}.
+\end{equation}
+\end{itemize}
+\Note{选择简单配合还是 Jaccard 距离，唯一依据是“共同取 0 能否作为相似证据”，而\textbf{不是} 0 与 1 的比例是否各占一半。另外，当两个样品所有指标全为 0 时（$p=\sum L(D)$），Jaccard 公式出现 $0/0$ 未定义情形，常规算法与软件通常约定这两个完全相同的全 0 样品距离为 0。}
 
-Jaccard配合相似度（R中的\texttt{binary}）：
-\begin{equation}
-s_{ij}=\frac{\sum L(A)}{\sum L(A)+\sum L(B)+\sum L(C)}
-=\frac{\sum L(A)}{p-\sum L(D)}.
-\end{equation}
-若两样品所有指标都为0（$p=\sum L(D)$），Jaccard系数为$0/0$，没有定义；R的\texttt{dist(..., "binary")}此时把距离记为0（见下表样本9与10）。样本间距离为$d_{ij}=1-s_{ij}$。
-\subsubsection{Jaccard距离}
-用于不对称的二值变量：1表示具有某种特征（阳性、出现某症状），0表示不具有。两个样品都为0，并不能说明它们相似，例如两人都没有某种罕见症状。Jaccard系数把(0,0)配对排除在外。
+以 10 个样本的 4 项二值指标（表\ref{tab:bin-data}）为例，分别计算 Jaccard 距离（表\ref{tab:bin-jac}）与简单配合距离（表\ref{tab:bin-sm}），可以直观看到 $(0,0)$ 配对的影响：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{十个样本的二值指标}
+\captionof{table}{十个样本的二值指标}\label{tab:bin-data}
 \begin{tabular}{lrrrrrrrrrr}\toprule
 {\bfseries 指标 }&{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5 }&{\bfseries  6 }&{\bfseries  7 }&{\bfseries  8 }&{\bfseries  9 }&{\bfseries  10}\\\midrule
 $x_1$ & 0 & 1 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0\\
@@ -189,17 +183,9 @@ $x_3$ & 1 & 0 & 1 & 0 & 1 & 1 & 1 & 0 & 0 & 0\\
 $x_4$ & 1 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
-
-\begin{code}
-db \ROperator{<-} \RFunction{cbind}(x1 \ROperator{=} \RFunction{c}(\RNumber{0,1,0,0,0,1,1,0,0,0}), x2 \ROperator{=} \RFunction{c}(\RNumber{0,1,0,1,0,0,1,1,0,0}),
-            x3 \ROperator{=} \RFunction{c}(\RNumber{1,0,1,0,1,1,1,0,0,0}), x4 \ROperator{=} \RFunction{c}(\RNumber{1,1,1,0,0,0,0,0,0,0}))
-\RFunction{t}(db)                                \RComment{\# 行为样本，列为指标}
-d \ROperator{<-} \RFunction{dist}(db, \RString{"binary"})
-\RFunction{round}(d, \RNumber{3})
-\end{code}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{Jaccard距离}
+\captionof{table}{Jaccard 距离（排除 $(0,0)$ 配对）}\label{tab:bin-jac}
 \begin{tabular}{lrrrrrrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5 }&{\bfseries  6 }&{\bfseries  7 }&{\bfseries  8 }&{\bfseries  9 }&{\bfseries  10}\\\midrule
 1 & 0.000 &  &  &  &  &  &  &  &  & \\
@@ -214,23 +200,9 @@ d \ROperator{<-} \RFunction{dist}(db, \RString{"binary"})
 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 0.000 & 0.000\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
-
-\subsubsection{简单配合距离}
-用于对称的二值变量：0和1两种取值地位相当，如性别、城乡，此时(0,0)与(1,1)同样是相似的证据。选择简单配合还是Jaccard，依据是共同取0能否作为相似的证据，而不是0、1的比例是否均衡。
-\begin{code}
-n \ROperator{<-} \RFunction{nrow}(db); p \ROperator{<-} \RFunction{ncol}(db)
-d \ROperator{<-} \RFunction{matrix}(\RKeyword{NA}, n, n)
-\RKeyword{for} (i \RKeyword{in} \RNumber{1}\ROperator{:}n) \{
-  \RKeyword{for} (j \RKeyword{in} \RNumber{1}\ROperator{:}n) \{
-    L \ROperator{<-} \RFunction{as.numeric}(db[i, ] \ROperator{==} db[j, ])
-    d[i, j] \ROperator{<-} \RNumber{1} \ROperator{-} \RFunction{sum}(L) \ROperator{/} p
-  \}
-\}
-d.dist \ROperator{<-} \RFunction{as.dist}(d); d.dist
-\end{code}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{简单配合距离}
+\captionof{table}{简单配合距离（计入 $(0,0)$ 配对）}\label{tab:bin-sm}
 \begin{tabular}{lrrrrrrrrrr}\toprule
  &{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5 }&{\bfseries  6 }&{\bfseries  7 }&{\bfseries  8 }&{\bfseries  9 }&{\bfseries  10}\\\midrule
 1 & 0.00 &  &  &  &  &  &  &  &  & \\
@@ -245,57 +217,31 @@ d.dist \ROperator{<-} \RFunction{as.dist}(d); d.dist
 10 & 0.50 & 0.75 & 0.50 & 0.25 & 0.25 & 0.50 & 0.75 & 0.25 & 0.00 & 0.00\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
+紧盯样本 4（0,1,0,0）与样本 9（0,0,0,0）：它们没有任何共同的 1，却有 3 个共同的 0。在 Jaccard 距离下，二者相距最远（1.000）；在简单配合距离下，因为 4 项里有 3 项同为 0，距离反而骤降到 0.25！
 
-\subsection{无序多分类变量的样本间距离}
-简单配合相似度为
+\subsubsection{有序变量与混合类型变量的距离}
+对取值 $1,2,\ldots,M$ 的\textbf{有序变量}，常先作 $[0,1]$ 区间线性映射：
 \[
-s_{ij}=\frac1p\sum_{k=1}^p\kappa(x_{ik},x_{jk}),\qquad
-\kappa(x_{ik},x_{jk})=\begin{cases}1,&x_{ik}=x_{jk},\\0,&x_{ik}\ne x_{jk}.\end{cases}
+y=\frac{x-1}{M-1},
 \]
-样本间距离$d_{ij}=1-s_{ij}$。
-\subsection{有序变量的样本间距离}
-先对有序变量作$[0,1]$区间变换。设有序变量$x$取值为$1,2,\ldots,M$，标准化变换为
-\[
-y=\frac{x-1}{M-1}.
-\]
-变换后按数值变量计算距离。这种等距映射隐含一个计分约定：相邻等级之间的差异都相等（如“轻—中”与“中—重”的差距相同）。若专业上不能接受，应另行指定各等级的得分。
+再按数值变量计算距离。这种等距变换隐含了一个计分假定：相邻两个等级的跨度相等（如“轻 $\to$ 中”与“中 $\to$ 重”的差别一样大）；若专业上不认同等距，应事先指定不等距的等级得分。
+
+若一份临床资料同时混有连续数值、有序等级和分类变量，则不能简单拼在一起算欧氏距离，常采用 \textbf{Gower 距离}——先按各自变量类型把单变量的相异度都规约到 $[0,1]$ 区间（连续变量用极差归一化绝对差，名义变量用 0/1 配合，不对称二值排除 $(0,0)$），再对所有有效变量取平均（还可支持缺失值与自定义权重）。
+
 \section{指标间相似性的度量}
-常用夹角余弦、相关系数等。指标$s$与$t$的夹角余弦和Pearson相关系数分别为
+做 R 型聚类（对变量分群）时，需要度量的是“两个指标变化步调有多一致”。常用的相似系数是\textbf{夹角余弦}与 \textbf{Pearson 相关系数}：
 \begin{align}
 \cos\theta_{st}&=\frac{\sum_{i=1}^n x_{is}x_{it}}{\sqrt{\sum_{i=1}^nx_{is}^2\sum_{i=1}^nx_{it}^2}},\\
 r_{st}&=\frac{\sum_{i=1}^n(x_{is}-\bar x_s)(x_{it}-\bar x_t)}
 {\sqrt{\sum_{i=1}^n(x_{is}-\bar x_s)^2\sum_{i=1}^n(x_{it}-\bar x_t)^2}}.
 \end{align}
-\Note{夹角余弦使用原始指标，Pearson相关使用中心化后的指标。思考二者的关系。}
-\begin{zm}[中心化向量的夹角余弦等于Pearson相关系数]
-把$x_{is}$换成$x_{is}-\bar x_s$、$x_{it}$换成$x_{it}-\bar x_t$代入夹角余弦公式，所得正是$r_{st}$。
+\begin{zm}[中心化向量的夹角余弦等于 Pearson 相关系数]
+将夹角余弦公式中的原始观测值 $x_{is}, x_{it}$ 替换为中心化观测值 $x_{is}-\bar x_s, x_{it}-\bar x_t$，所得表达式恰好就是 Pearson 相关系数 $r_{st}$。
 \end{zm}
-原始指标都取正值且均数远大于变异时，夹角余弦主要反映均数，几乎都接近1（如下例三个指标两两在0.987以上），不能反映变量间的共变；中心化后的相关系数才能。
 
-变量间距离：$c_{st}=r$，$d_{st}=\sqrt{1-c_{st}^2}$。三种常用的相关型距离对负相关的处理不同：
-\begin{center}\small\begin{tabular}{lccc}\toprule
-{\bfseries 距离}&$r=0.9$&$r=0$&$r=-0.9$\\\midrule
-$\sqrt{1-r^2}$&0.436&1&0.436\\
-$1-|r|$&0.1&1&0.1\\
-$1-r$&0.1&1&1.9\\\bottomrule
-\end{tabular}\end{center}
-前两种把强负相关与强正相关同样看作“相近”，适合以信息冗余为目的的变量聚类，例如“往返跑时间”越短越好，与其他体能指标负相关，但反映的是同一种能力。$1-r$则把强负相关看作最远，适合方向本身有意义的情形。下例用$\sqrt{1-r^2}$；服装标准例用$1-|r|$（其相关系数全为正，与$1-r$结果相同）；体质数据练习用$1-r$：往返跑、反应时等计时指标与纵跳、肺活量、俯卧撑负相关（如往返跑与纵跳$r=-0.36$），用$1-r$时距离都大于1，会被分开。若关心的是信息冗余，应改用$1-|r|$。
-\begin{code}
-a \ROperator{<-} \RFunction{as.matrix}(da); p \ROperator{<-} \RFunction{ncol}(a); s \ROperator{<-} \RFunction{matrix}(\RKeyword{NA}, p, p)
-\RKeyword{for} (i \RKeyword{in} \RNumber{1}\ROperator{:}p) \{
-  \RKeyword{for} (j \RKeyword{in} \RNumber{1}\ROperator{:}p) \{
-    s[i, j] \ROperator{<-} a[, i] \ROperator{\%*\%} a[, j] \ROperator{/}
-      \RFunction{sqrt}((a[, i] \ROperator{\%*\%} a[, i]) \ROperator{*} (a[, j] \ROperator{\%*\%} a[, j]))
-  \}
-\}
-\RFunction{colnames}(s) \ROperator{<-} \RFunction{colnames}(da); \RFunction{rownames}(s) \ROperator{<-} \RFunction{colnames}(da)
-s
-d \ROperator{<-} \RFunction{sqrt}(\RNumber{1} \ROperator{-} s\ROperator{\textasciicircum{}}\RNumber{2})
-d.dist \ROperator{<-} \RFunction{as.dist}(d); d.dist
-\RComment{\# 变量的距离，Pearson r}
-d \ROperator{<-} \RFunction{sqrt}(\RNumber{1} \ROperator{-} \RFunction{cor}(da)\ROperator{\textasciicircum{}}\RNumber{2})
-d.dist \ROperator{<-} \RFunction{as.dist}(d); d.dist
-\end{code}
+这立刻暴露了夹角余弦的一个常见陷阱：在医学测量中，身高、体重、血压等指标全取正值，且均数往往远大于变异幅度，导致所有指标向量都紧紧挤在第一象限的同一小束方向里，算出来的夹角余弦动辄都在 0.98 以上，几乎分辨不出谁和谁真相关！中心化后的 Pearson 相关系数剔除了均数偏移，才能真正反映变量间的共变关系。
+
+将上述 5 人资料（体重、胸围、往返跑）分别按夹角余弦与 Pearson 相关（均按 $d_{st}=\sqrt{1-c_{st}^2}$ 转为距离）计算，反差极为鲜明：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
 \captionof{table}{夹角余弦相似系数}
@@ -308,7 +254,7 @@ wfp & 0.9869652 & 0.9918570 & 1.0000000\\
 \end{minipage}\end{center}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{夹角余弦对应的距离}
+\captionof{table}{夹角余弦对应的距离 $\sqrt{1-\cos^2\theta}$}
 \begin{tabular}{lrrr}\toprule
  &{\bfseries  tz }&{\bfseries  xw }&{\bfseries  wfp}\\\midrule
 tz & 0.00000000 &  & \\
@@ -318,7 +264,7 @@ wfp & 0.16093352 & 0.12735628 & 0.00000000\\
 \end{minipage}\end{center}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{Pearson相关对应的距离}
+\captionof{table}{Pearson 相关对应的距离 $\sqrt{1-r^2}$}
 \begin{tabular}{lrrr}\toprule
  &{\bfseries  tz }&{\bfseries  xw }&{\bfseries  wfp}\\\midrule
 tz & 0.0000000 &  & \\
@@ -326,89 +272,110 @@ xw & 0.4799079 & 0.0000000 & \\
 wfp & 0.9932792 & 0.9981048 & 0.0000000\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
+用夹角余弦时，三项指标相似度全在 0.987 以上，甚至往返跑和胸围显得比往返跑和体重还近；换成 Pearson 相关距离后，真相立刻大白：体重与胸围紧密相关（距离 0.48），而往返跑与这两项体型指标几乎无关（距离接近 1）。
 
-对等级资料可用Spearman相关系数，对分类资料可用列联系数
+此外，将相关系数 $r$ 转换为变量间距离时，有三种常用公式，它们对\textbf{负相关}的态度截然不同：
+\begin{center}\small\begin{tabular}{lcccc}\toprule
+{\bfseries 距离定义}&$r=0.9$&$r=0$&$r=-0.9$&{\bfseries 适用目的}\\\midrule
+$\sqrt{1-r^2}$&0.436&1&0.436&信息冗余降维（强正/强负相关均视作相近）\\
+$1-|r|$&0.100&1&0.100&信息冗余降维（与 $|r|$ 线性对应，常用）\\
+$1-r$&0.100&1&1.900&关注变动方向（强负相关视作最远）\\\bottomrule
+\end{tabular}\end{center}
+前两种把强负相关与强正相关同样看作“很近”，非常适合以\textbf{剔除信息冗余}为目标的变量聚类——比如“往返跑时间”越短代表体能越好，与纵跳、俯卧撑呈负相关，但它们测的都是同一种体能素质，应当聚在同一类里优选代表指标；而 $1-r$ 把强负相关推到最远，只适合“变动方向本身有区分意义”的情形。对于等级变量可用 Spearman 相关系数；对于无序分类变量可用列联系数
 \[
 C=\sqrt{\frac{\chi^2}{\chi^2+n}}
 \]
-表示相似程度。
+来度量指标间的关联紧密程度。
+
 \section{层次聚类法}
-层次聚类即系统聚类，是最常用的样品或变量聚类方法。
+有了样品间或指标间的距离矩阵之后，就可以正式开始分群了。\textbf{层次聚类}（hierarchical clustering，又称系统聚类）是最经典的聚类方法，它的凝聚式流程像搭积木一样自底向上逐级合并：
 \begin{enumerate}
-\item 构造$n$个类，每类仅包含一个样品或指标。
-\item 计算$n$个类两两间的距离，构成距离矩阵。
-\item 合并距离最近的两类为一新类，此时剩$n-1$类。
-\item 计算新类与当前各类的距离，重复上一步，直至只剩一类。
+\item 初始时将 $n$ 个样品（或变量）各自单独成类，共 $n$ 类；
+\item 计算这 $n$ 类两两之间的距离，构成距离矩阵；
+\item 将距离最近的两类合并为一个新类，此时剩下 $n-1$ 类；
+\item 重新计算新类与其余各类之间的类间距离，重复第 3 步，直至全部对象合并为一个大类。
 \end{enumerate}
+
 \subsection{类间距离的计算方法}
-每类含一个样品时，类间距离即样品间距离。否则采用最短距离法、最长距离法、类平均法、重心法、Ward法等。
+第一步每类只含一个样品，类间距离就是前面算好的样品间距离；可一旦合并出包含多个样品的类，怎么定义“两个点群之间的距离”？不同定义催生了五种经典系统聚类法（前四种的几何含义见下图）：
 \begin{figure}[!htbp]\centering
 \begin{minipage}{.48\textwidth}\centering \begin{tikzpicture}[x=.75cm,y=.75cm,every node/.style={font=\small}]\draw[Muted,line width=.6pt] (0,0) circle (1);\draw[Muted,line width=.6pt] (4.6,0) circle (1);\fill[Brick] (-0.2,0.5) circle (2.3pt) node[above right] {$S_1$};\fill[Brick] (0.5,-0.05) circle (2.3pt) node[above right] {$S_2$};\fill[Brick] (-0.5,-0.6) circle (2.3pt) node[above right] {$S_3$};\fill[Forest] (4.25,0.5) circle (2.3pt) node[above right] {$S_4$};\fill[Forest] (5.05,-0.2) circle (2.3pt) node[above right] {$S_5$};\node at (0,-1.35) {$G_1$};\node at (4.6,-1.35) {$G_2$};\draw[Plum,line width=1.1pt] (.5,-.05)--(4.25,.5);\end{tikzpicture}\\[2pt]最短距离\end{minipage}\hfill\begin{minipage}{.48\textwidth}\centering \begin{tikzpicture}[x=.75cm,y=.75cm,every node/.style={font=\small}]\draw[Muted,line width=.6pt] (0,0) circle (1);\draw[Muted,line width=.6pt] (4.6,0) circle (1);\fill[Brick] (-0.2,0.5) circle (2.3pt) node[above right] {$S_1$};\fill[Brick] (0.5,-0.05) circle (2.3pt) node[above right] {$S_2$};\fill[Brick] (-0.5,-0.6) circle (2.3pt) node[above right] {$S_3$};\fill[Forest] (4.25,0.5) circle (2.3pt) node[above right] {$S_4$};\fill[Forest] (5.05,-0.2) circle (2.3pt) node[above right] {$S_5$};\node at (0,-1.35) {$G_1$};\node at (4.6,-1.35) {$G_2$};\draw[Plum,line width=1.1pt] (-.5,-.6)--(5.05,-.2);\end{tikzpicture}\\[2pt]最长距离\end{minipage}\\[6mm]\begin{minipage}{.48\textwidth}\centering \begin{tikzpicture}[x=.75cm,y=.75cm,every node/.style={font=\small}]\draw[Muted,line width=.6pt] (0,0) circle (1);\draw[Muted,line width=.6pt] (4.6,0) circle (1);\fill[Brick] (-0.2,0.5) circle (2.3pt) node[above right] {$S_1$};\fill[Brick] (0.5,-0.05) circle (2.3pt) node[above right] {$S_2$};\fill[Brick] (-0.5,-0.6) circle (2.3pt) node[above right] {$S_3$};\fill[Forest] (4.25,0.5) circle (2.3pt) node[above right] {$S_4$};\fill[Forest] (5.05,-0.2) circle (2.3pt) node[above right] {$S_5$};\node at (0,-1.35) {$G_1$};\node at (4.6,-1.35) {$G_2$};\fill[Brick] (-.0667,-.05) circle (2.3pt) node[below left] {$C_1$};\fill[Forest] (4.65,.15) circle (2.3pt) node[above] {$C_2$};\draw[Plum,line width=1.1pt] (-.0667,-.05)--(4.65,.15);\draw[Muted,densely dotted,line width=.55pt] (-0.2,0.5)--(-.0667,-.05);\draw[Muted,densely dotted,line width=.55pt] (0.5,-0.05)--(-.0667,-.05);\draw[Muted,densely dotted,line width=.55pt] (-0.5,-0.6)--(-.0667,-.05);\draw[Muted,densely dotted,line width=.55pt] (4.25,0.5)--(4.65,.15);\draw[Muted,densely dotted,line width=.55pt] (5.05,-0.2)--(4.65,.15);\end{tikzpicture}\\[2pt]重心距离\end{minipage}\hfill\begin{minipage}{.48\textwidth}\centering \begin{tikzpicture}[x=.75cm,y=.75cm,every node/.style={font=\small}]\draw[Muted,line width=.6pt] (0,0) circle (1);\draw[Muted,line width=.6pt] (4.6,0) circle (1);\fill[Brick] (-0.2,0.5) circle (2.3pt) node[above right] {$S_1$};\fill[Brick] (0.5,-0.05) circle (2.3pt) node[above right] {$S_2$};\fill[Brick] (-0.5,-0.6) circle (2.3pt) node[above right] {$S_3$};\fill[Forest] (4.25,0.5) circle (2.3pt) node[above right] {$S_4$};\fill[Forest] (5.05,-0.2) circle (2.3pt) node[above right] {$S_5$};\node at (0,-1.35) {$G_1$};\node at (4.6,-1.35) {$G_2$};\draw[Muted,densely dotted,line width=.55pt] (-0.2,0.5)--(4.25,0.5);\draw[Muted,densely dotted,line width=.55pt] (-0.2,0.5)--(5.05,-0.2);\draw[Muted,densely dotted,line width=.55pt] (0.5,-0.05)--(4.25,0.5);\draw[Muted,densely dotted,line width=.55pt] (0.5,-0.05)--(5.05,-0.2);\draw[Muted,densely dotted,line width=.55pt] (-0.5,-0.6)--(4.25,0.5);\draw[Muted,densely dotted,line width=.55pt] (-0.5,-0.6)--(5.05,-0.2);\end{tikzpicture}\\[2pt]类平均距离\end{minipage}
 \caption{类间距离的四种计算方法}
 \end{figure}\FloatBarrier
-类平均法对输入的相异度取所有跨类样品对的平均：
+
+\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,labelsep=0pt]
+\item[最短距离法（single linkage）]取两类之间所有跨类样品对距离的最小值。只要两群边缘有一对点靠得近，整两群就合在一起，因此极易产生\textbf{链式效应}（把长条形或中间有“桥接点”的两群连成一条长链）；它属于“空间压缩”法，对噪声桥接点很敏感，但能识别非椭球形状的群。
+\item[最长距离法（complete linkage）]取两类之间所有跨类样品对距离的最大值。合并高度等于新类的最大直径，属于“空间扩张”法，倾向于切出紧凑、直径相近的球形群，但对离群极端值敏感。
+\item[类平均法（average linkage）]对所有跨类样品对的相异度取算术平均：
 \[
 D_{12}=\frac1{n_1n_2}\sum_{i\in G_1}\sum_{j\in G_2}d_{ij}.
 \]
-若输入的是平方欧氏距离，则得到常见的平方距离平均式（本图$n_1=3$、$n_2=2$）：
-\[D_{12}^2=\frac16(d_{14}^2+d_{15}^2+d_{24}^2+d_{25}^2+d_{34}^2+d_{35}^2).\]
-两种输入的合并顺序一般不同，应在报告中写明。
-
-\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,labelsep=0pt]
-\item[类平均法（average）]平均距离最小的类被合并。利用所有跨类样品对的信息，性质介于最短与最长距离法之间。
-\item[重心法（centroid）]两类间距离为两类均值向量（重心）之间的距离。新类重心按样品数加权，大类与小类合并后重心几乎不动；合并高度可能不单调，聚类树出现“倒置”。用递推公式计算时，输入应为平方欧氏距离。
-\item[最短距离法（single）]两类间距离取跨类样品对距离的最小值。只要有一对样品相近，两类就合并，容易产生链式效应，把细长或首尾相连的点串成一类；能识别非椭圆形的类，但对两类之间的“桥接”点敏感。
-\item[最长距离法（complete）]两类间距离取跨类样品对距离的最大值。合并高度就是新类的类内最大差异（直径），倾向于得到紧凑、直径相近的类，对离群值敏感。（在Lance--Williams的术语中，最短距离法是“空间压缩”的，最长距离法是“空间扩张”的。）
-\item[Ward法]每一步合并使类内离差平方和$W$增加最少的两类。合并$G_a$、$G_b$的增量为
+若输入的是平方欧氏距离，则相应得到平方距离平均式（如上图 $n_1=3, n_2=2$ 时，$D_{12}^2=\frac16(d_{14}^2+d_{15}^2+d_{24}^2+d_{25}^2+d_{34}^2+d_{35}^2)$；输入距离是否平方会改变合并顺序，分析报告须写明）。类平均法充分吸收所有点对信息，性格温和，介于最短与最长距离法之间，应用极广。
+\item[重心法（centroid linkage）]以两类均值向量（重心）之间的距离作为类间距离。合并后的新重心按样品数加权平均，若大类吞并小类，重心几乎不动；它有一个独特缺陷——合并高度不一定单调递增，聚类树可能出现难看的“倒置”（inversion）。按递推公式计算时输入应为平方欧氏距离。
+\item[Ward法（离差平方和法）]类比方差分析思想，每一步挑选使合并后\textbf{类内离差平方和 $W$ 增量最小}的两类。合并 $G_a$ 与 $G_b$ 引起的离差平方和增量为
 \[
 \Delta W=\frac{n_an_b}{n_a+n_b}\|\bar X_a-\bar X_b\|^2.
 \]
-系数$n_an_b/(n_a+n_b)$在一类样品很少时较小，因此小类倾向于先被合并，各类样品数较均衡，形状接近球形。分类效率高，对极端值敏感。R中\texttt{hclust(dist(x), method = \string"ward.D2\string")}以未平方的欧氏距离为输入实现该准则；\texttt{\string"ward.D\string"}则须输入平方欧氏距离\texttt{dist(x)\string^2}才与之对应。
+由于前方的权重因子 $\frac{n_an_b}{n_a+n_b}$ 在小类之间取值较小，Ward 法倾向于先合并小类，最终倾向得到\textbf{各类例数较均衡、形状紧凑接近球形}的聚类结果；它分类效率高，但要求欧氏距离基础且对离群极端值敏感（不同统计软件在实现 Ward 法时，有的要求输入原始欧氏距离再内部平方，有的要求直接输入平方欧氏距离，实操时需核对）。
 \end{description}
-\begin{zm}[Ward合并增量]
-记$n=n_a+n_b$，合并后重心$\bar X=(n_a\bar X_a+n_b\bar X_b)/n$。由平方和分解，
+
+\begin{zm}[Ward 合并增量公式]
+记合并后总例数 $n=n_a+n_b$，合并重心 $\bar X=(n_a\bar X_a+n_b\bar X_b)/n$。由平方和分解，
 \[
 W_{a\cup b}=\sum_{i\in G_a\cup G_b}\|X_i-\bar X\|^2=W_a+W_b+n_a\|\bar X_a-\bar X\|^2+n_b\|\bar X_b-\bar X\|^2,
 \]
-其中交叉项$\sum_{i\in G_a}(X_i-\bar X_a)=0$而消失。又$\bar X_a-\bar X=\frac{n_b}{n}(\bar X_a-\bar X_b)$、$\bar X_b-\bar X=\frac{n_a}{n}(\bar X_b-\bar X_a)$，故
+其中交叉项因 $\sum_{i\in G_a}(X_i-\bar X_a)=0$ 而消失。又 $\bar X_a-\bar X=\frac{n_b}{n}(\bar X_a-\bar X_b)$、$\bar X_b-\bar X=\frac{n_a}{n}(\bar X_b-\bar X_a)$，代入立得
 \[
 \Delta W=W_{a\cup b}-W_a-W_b=\frac{n_an_b^2+n_bn_a^2}{n^2}\|\bar X_a-\bar X_b\|^2=\frac{n_an_b}{n_a+n_b}\|\bar X_a-\bar X_b\|^2.
 \]
 \end{zm}
-\begin{sikao}[类间距离定义对聚类结果的影响]
-对前文体重、胸围、往返跑的5人资料（标准化后的欧氏距离），分别用四种方法作系统聚类：
-\par\noindent\begin{rcode}
-x <- scale(da); d <- dist(x)
-for(m in c("single","complete","average","ward.D2")){
-  h <- hclust(d,method=m)
-  cat(m,": 合并高度",round(h$height,3)," | 分2类:",cutree(h,2),"\n")
-}
-\end{rcode}
-\begin{routput}
-single : 合并高度 0.583 1.081 2.265 2.409  | 分2类: 1 2 2 1 1 
-complete : 合并高度 0.583 1.081 2.576 3.487  | 分2类: 1 1 1 2 1 
-average : 合并高度 0.583 1.081 2.457 2.896  | 分2类: 1 1 1 2 1 
-ward.D2 : 合并高度 0.583 1.081 2.936 3.725  | 分2类: 1 2 2 1 1 
-\end{routput}
-四种方法的前两步完全相同：先合并距离最近的1号与5号（0.583），再合并2号与3号（1.081），因为每类仅含一个样品时，类间距离即样品间距离。自第三步起结果出现分歧：最短距离法与Ward法分为\{1,4,5\}与\{2,3\}两类，最长距离法与类平均法分为\{1,2,3,5\}与\{4\}两类。
 
-仅5人、3个变量的资料，分类结果即随方法而变，样本较大时更是如此。实际分析中可比较多种方法的结果：主要类别在不同方法下稳定出现时，结果较为可信；结果随方法变化较大时，表明数据中的类别结构不清晰。
+将五种系统聚类法的性格特征集中对比，方便实际选用时快速权衡：
+\begin{center}\small
+\begin{tabular}{lllll}\toprule
+{\bfseries 方法}&{\bfseries 几何/空间倾向}&{\bfseries 单调性}&{\bfseries 离群值敏感度}&{\bfseries 典型特点}\\\midrule
+最短距离法&空间压缩，易链式效应&单调&对桥接点敏感&可发现狭长非球形类\\
+最长距离法&空间扩张，紧凑等径&单调&较敏感&倾向紧凑球形类\\
+类平均法&空间保守，居中稳健&单调&中等&利用全部跨类点对，最常用\\
+重心法&大类主导重心&可能倒置&中等&需欧氏距离平方，可出现树倒置\\
+Ward 法&紧凑、各组大小均衡&单调&较敏感&基于离差平方和，分类清晰\\\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{sikao}[类间距离定义如何悄悄改变分组？]
+拿前文 5 名受试者（体重、胸围、往返跑，标准化欧氏距离）做个小实验，分别用四种系统聚类法一步步合并，结果对照如下：
+\begin{center}\small
+\begin{tabular}{lll}\toprule
+{\bfseries 聚类方法}&{\bfseries 四步合并高度}&{\bfseries 分为 2 类的结果}\\\midrule
+最短距离法&0.583,\ 1.081,\ 2.265,\ 2.409&$\{1,4,5\}$ 与 $\{2,3\}$\\
+最长距离法&0.583,\ 1.081,\ 2.576,\ 3.487&$\{1,2,3,5\}$ 与 $\{4\}$\\
+类平均法&0.583,\ 1.081,\ 2.457,\ 2.896&$\{1,2,3,5\}$ 与 $\{4\}$\\
+Ward 法&0.583,\ 1.081,\ 2.936,\ 3.725&$\{1,4,5\}$ 与 $\{2,3\}$\\\bottomrule
+\end{tabular}
+\end{center}
+前两步四种方法如出一辙：先合并最近的 1 号与 5 号（距离 0.583），再合并 2 号与 3 号（距离 1.081），因为单点成类时类间距离就是点间距离。但从第三步起结果立刻分叉：最短距离法与 Ward 法把 4 号归进 $\{1,5\}$，形成 $\{1,4,5\}$ 与 $\{2,3\}$；最长距离法与类平均法则先合并 $\{1,5\}$ 与 $\{2,3\}$，把 4 号单独甩成一类！
+
+仅仅 5 个人、3 个变量，换个类间距离就能切出两套完全不同的分组，大样本数据更是如此。因此实际做聚类时，不要只跑一种方法就草草定案：可以把类平均法、Ward 法、最长距离法横向对比——如果核心族群在不同方法下稳定重现，结果才算站得住脚；如果换个方法就面目全非，说明数据里的分群边界本来就很模糊。
 \end{sikao}
-\subsection{类的个数}
-给定阈值$T$，在聚类树上“切一刀”，较主观。也可观察样品散点图，但仅适合2至3个变量的情况。更客观的辅助指标（轮廓系数、重抽样稳定性）见\ref{sec:k-number}节。
+
+\subsection{树状图、冰柱图与类的个数}
+系统聚类的完整合并历史常画成\textbf{树状图}（谱系图，dendrogram）或\textbf{冰柱图}（icicle plot）：
+\begin{itemize}
+\item \textbf{树状图判读}：一轴排开全部样品，另一轴标示合并时的类间距离（合并高度）。给定截断阈值 $T$ 在图上“横切一刀”，切出几条分支就是几类。如果相邻两步合并之间出现了明显的“长台阶”（高度突然大幅跃升），说明再往上硬合并就会把原本差异很大的群体强行捏在一起，台阶下方往往是合理的自然分群数。若图上某次合并的横线竟比前一步还低，便是重心法特有的“倒置”现象。
+\item \textbf{冰柱图判读}：横轴列出各样品，纵轴表示当前分成的总类数 $k$；横向观察某一类数行，相连的色块（或无空白分隔的相邻样品）同属一类，空白沟槽即类别分界线。
+\end{itemize}
+单靠目测在树状图上“切一刀”仍偏主观，二维或三维散点图又只适合极少数变量，因此常需结合后文第\ref{sec:k-number}节的轮廓系数、肘部曲线和重抽样稳定性来客观辅助确定类数。
+
 \subsection{系统聚类实例}
 \Example{例1\quad Q型系统聚类：细菌分类}
-用气相色谱法分析细菌全细胞脂肪酸含量，研究细菌分类与鉴定。24株菌株包括空肠弯曲菌8株（CJ1至CJ8）、结肠弯曲菌3株（CC1至CC3）、幽门螺旋菌9株（HP1至HP9）及其他肠道杆菌4株（XX1至XX4）。测得12种脂肪酸百分含量（$X_1$至$X_{12}$），要求以此对24株菌株进行聚类分析。数据：\texttt{bacteria.sav}。
-\clearpage\begin{landscape}\thispagestyle{plain}
-\Example{例9.2\quad R型系统聚类：服装标准}
-制定我国服装标准时，测量3454名成年女子的14个部位。根据相关系数矩阵，对变量进行聚类分析。采用距离
-\[
-d_{ij}=1-|r_{ij}|.
-\]
+在微生物鉴定研究中，用气相色谱法测得 24 株菌株（含空肠弯曲菌 8 株 CJ1--CJ8、结肠弯曲菌 3 株 CC1--CC3、幽门螺旋菌 9 株 HP1--HP9 及其他肠道杆菌 4 株 XX1--XX4）的 12 种全细胞脂肪酸百分含量（$X_1\text{--}X_{12}$）。由于 12 项指标单位统一均为百分含量，可以直接对 24 株菌株作 Q 型系统聚类，考察仅凭脂肪酸谱能否将同属菌株自然聚拢，为细菌分类鉴定提供生化依据。
 
+\clearpage\begin{landscape}\thispagestyle{plain}
+\Example{例2\quad R型系统聚类：成年女子服装标准身体指标}
+制定我国成年女子服装标准时，测量 3454 名成年女子的 14 个身体部位指标，相关系数矩阵见表\ref{tab:cloth}。由于全部指标均为正相关且目的是按形态相关性将部位归类（以便选取核心号型控制指标），采用距离 $d_{ij}=1-|r_{ij}|$ 作 R 型系统聚类。从表\ref{tab:cloth}可以直接看出清晰的集群趋势：身高、总体高、下体长彼此相关高达 $0.85\text{--}0.96$，构成“纵向高度群”；胸围、腰围、臀围彼此相关达 $0.63\text{--}0.73$，构成“围度体型群”；前胸宽、后背宽、总肩宽则聚成“肩背宽度群”。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{3454名成年女子14项身体测量指标的相关矩阵}
+\captionof{table}{3454名成年女子14项身体测量指标的相关矩阵}\label{tab:cloth}
 \begin{tabular}{lrrrrrrrrrrrrrr}\toprule
  &{\bfseries  上体长 }&{\bfseries  手臂长 }&{\bfseries  胸围 }&{\bfseries  颈围 }&{\bfseries  总肩宽 }&{\bfseries  前胸宽 }&{\bfseries  后背宽 }&{\bfseries  前腰节高 }&{\bfseries  后腰节高 }&{\bfseries  总体高 }&{\bfseries  身高 }&{\bfseries  下体长 }&{\bfseries  腰围 }&{\bfseries  臀围}\\\midrule
 上体长 & 1.000 &  &  &  &  &  &  &  &  &  &  &  &  & \\
@@ -429,145 +396,133 @@ d_{ij}=1-|r_{ij}|.
 \end{minipage}\end{center}
 \Source{资料来源：张尧庭、方开泰（1982），《多元统计分析引论》，北京：科学出版社，116页。}
 \end{landscape}
-\Example{裁判评分的相似度}
-SPSS自带数据集\texttt{judge.sav}记录中、美、法等七国裁判及未经严格训练的体育爱好者对选手的评分。根据评分差异，将其分为适当的若干类。
-\Example{练习\quad 体质数据}
-使用\texttt{体质数据.sav}，对\texttt{x1}至\texttt{x12}作R型聚类。
-\begin{code}
-\RComment{\# 数据：体质数据.sav。课程版本第1列即脉搏mb，da[, -1]会把它去掉，应按所用版本核对列名}
-rm \ROperator{<-} \RFunction{cor}(da[, \ROperator{-}\RNumber{1}]); rm
-d \ROperator{<-} \RFunction{as.dist}(\RNumber{1} \ROperator{-} rm); d        \RComment{\# 若关心信息冗余，改用 1 - abs(rm)}
-cv \ROperator{<-} \RFunction{hclust}(d); cv
-\RFunction{plot}(cv, hang \ROperator{=} \ROperator{-}\RNumber{1})
-\end{code}
+
+\Example{例3\quad 裁判评分一致性与体质指标 R 型聚类}
+在评分者评价研究中（如记录中、美、法等七国裁判及业余体育爱好者对选手的打分），把每位评分者视作聚类对象、各位选手的得分为变量，就能检验专业裁判与业余爱好者是否自然分化。此时选用距离同样颇有讲究：若关心评分“高低绝对值”是否一致，用欧氏距离；若更关心对选手“名次排序趋势”是否一致（容许某位裁判整体打分偏松或偏严），则改用基于相关系数的距离。
+
+再看包含 18 项生理与体能指标的国民体质数据（表\ref{tab:phys-vars}），拟对变量作 R 型聚类以精简指标体系：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{体质数据的变量信息}
-\begin{tabular}{llll}\toprule
-{\bfseries 变量 }&{\bfseries  指标 }&{\bfseries  变量 }&{\bfseries  指标}\\\midrule
-\texttt{mb} & 脉搏 & \texttt{tjzs} & 台阶指数\\
-\texttt{ssy} & 收缩压 & \texttt{wl} & 握力\\
-\texttt{szy} & 舒张压 & \texttt{bl} & 背力\\
-\texttt{fhl} & 肺活量 & \texttt{tqq} & 体前屈\\
-\texttt{sg} & 身高 & \texttt{zt} & 纵跳\\
-\texttt{tz} & 体重 & \texttt{djzl} & 单脚站立\\
-\texttt{xw} & 胸围 & \texttt{wfp} & 往返跑\\
-\texttt{yw} & 腰围 & \texttt{fys} & 反应时1\\
-\texttt{tw} & 臀围 & \texttt{fwc} & 俯卧撑\\
-\bottomrule\end{tabular}
+\captionof{table}{体质数据的 18 项测量指标}\label{tab:phys-vars}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{4.8cm}}\toprule
+\textbf{维度}&\textbf{包含指标}&\textbf{方向特征}\\\midrule
+心血管与呼吸&脉搏、收缩压、舒张压、肺活量、台阶指数&生理功能指标\\
+身体形态&身高、体重、胸围、腰围、臀围&正向体格指标\\
+力量与柔韧灵敏&握力、背力、体前屈、纵跳、单脚站立、俯卧撑&越大代表素质越强\\
+计时类体能&往返跑、反应时&越小代表素质越强（与上类负相关）\\\bottomrule
+\end{tabular}
 \end{minipage}\end{center}
+这份数据恰恰演示了前文“$1-r$ vs $1-|r|$”的实战差别：往返跑、反应时等计时指标用时越短越好，与纵跳、肺活量、俯卧撑呈负相关（如往返跑与纵跳 $r=-0.36$）。如果直接用 $1-r$ 作距离，这些负相关指标的距离都超过 1，会被拆得远远的；如果研究目的是\textbf{识别信息冗余、每类挑代表变量}，则应改用 $1-|r|$ 或 $\sqrt{1-r^2}$，把反映同种体能素质的指标归在一起。
 
 \subsection{变量聚类用于变量优选}
-变量聚类是数据降维的简便方法，直接去掉某些变量。代表性指标的选择考虑：专业意义、易测性与经济性、统计代表性。
+R 型聚类是极实用的降维筛选手段：先把几十个相关指标聚成若干个同质变量群，再从每一群里挑选 1--2 个代表性指标，其余直接舍弃。挑选代表变量综合考虑三方面：\textbf{专业意义}、\textbf{测量的经济性与可行性}，以及\textbf{统计代表性}。
+
+量化第 $J$ 类（共含 $M_J>1$ 个变量）中第 $i$ 个变量的统计代表性，常用它与同类其余 $M_J-1$ 个变量相关系数平方的平均值：
 \begin{equation}
 R_i^2(J)=\frac{\displaystyle\sum_{\substack{k\in J\\k\ne i}}r_{ik}^2}{M_J-1}.
 \end{equation}
-第$J$类有$M_J$个变量（$M_J>1$），$R_i^2(J)$是第$i$个变量与同类其余$M_J-1$个变量相关系数平方的平均值。它越大，该变量越能代表本类，可在专业意义、易测性相近时选$R_i^2(J)$最大者作为代表性指标。
-\subsection{计算问题}
-聚类分析的计算量与样本量的平方或立方成正比，系统聚类不太适合大样本。快速聚类法需事先指定类的个数。
+$R_i^2(J)$ 越大，说明第 $i$ 个变量越能代表本类其余指标的信息；在专业意义和经济性相近的前提下，优先挑选 $R_i^2(J)$ 最大者（同时最好与其他类别的变量相关较低，以减少类间冗余）。
+
+\subsection{系统聚类的瓶颈与过渡}
+层次聚类虽然能留下完整的谱系树、不需要预先指定类数，但它有两大局限：第一，计算距离矩阵与逐步更新的复杂度随样本量 $n$ 按 $O(n^2)$ 乃至 $O(n^3)$ 增长，面对成千上万例的大样本很快力不从心；第二，凝聚过程是“不可反悔的贪心策略”——早期误并到一起的两个点，后续永远无法拆开重新调整。对于大样本连续数据，我们需要更高效的非层次快速聚类方法。
+
 \section{大样本快速聚类}
-K均值聚类（K-means clustering）的分类思想：
+\textbf{K 均值聚类}（K-means clustering）是最经典的大样本划分式聚类方法。与系统聚类“自底向上拼树”不同，它事先定好类数 $k$，把样本直接划分为 $k$ 个互斥的群，并通过反复迭代不断微调分组归属：
 \begin{enumerate}
-\item 事先指定分类数$k$与初始点。
-\item 样本依距离（欧氏距离平方）关系归入$k$类。
-\item 以类均数向量为中心重新计算。
-\item 重复上一步迭代，直到分类不变。
+\item 事先指定分类数 $k$，并确定 $k$ 个初始类中心（初始点）；
+\item \textbf{分配步}：计算每个样品到 $k$ 个中心的欧氏距离平方，将其归入距离最近的类；
+\item \textbf{更新步}：重新计算每个新类的均值向量，作为新的类中心；
+\item 交替重复第 2、3 步，直至满足停止条件（分组不再变化或中心变动极小）。
 \end{enumerate}
-分类数$k$按专业需要或数据探索确定。
-\subsection{目标函数与迭代}
-记分组为$C_1,\ldots,C_k$，第$l$类样品数为$n_l$、中心为$c_l$。K均值要最小化类内平方和
+
+\subsection{目标函数、迭代本质与局部最优}
+记 $k$ 个类为 $C_1,\ldots,C_k$，第 $l$ 类含 $n_l$ 个样品、中心为 $c_l$。K 均值聚类的\textbf{优化目标}是使\textbf{类内离差平方和}（within-cluster sum of squares）达到最小：
 \[
 W=\sum_{l=1}^k\sum_{i\in C_l}\|x_i-c_l\|^2.
 \]
-\begin{zm}[固定分组时，均值使$W$最小]
-对任一类$C_l$和任一向量$c$，
+\begin{zm}[固定分组时，类均值使 $W$ 最小]
+对任一类 $C_l$ 与任意候选中心 $c$，展开得
 \[
 \sum_{i\in C_l}\|x_i-c\|^2=\sum_{i\in C_l}\|x_i-\bar x_l\|^2+n_l\|\bar x_l-c\|^2,
 \]
-交叉项因$\sum_{i\in C_l}(x_i-\bar x_l)=0$而消失。右端在$c=\bar x_l$时最小。
+交叉项因 $\sum_{i\in C_l}(x_i-\bar x_l)=0$ 而消失。右端显然在 $c=\bar x_l$ 时取唯一最小值。
 \end{zm}
-固定各类中心时，把每个样品分到最近（欧氏距离平方最小）的中心，使$W$的每一项都最小。K均值交替进行“分配”和“更新中心”两步，每一步都不增大$W$。不同的分组只有有限多种，算法在有限步内停止，但停在的是局部最优，不一定是全局最优，结果依赖初始点。
 
-停止条件与优化目标是两回事。常用的停止条件是：分组不再改变（或中心的变化小于容许误差），或达到最大迭代次数（R中由\texttt{iter.max}控制，默认10）。R的\texttt{kmeans()}默认用Hartigan--Wong算法，按样品逐个调整，同样使$W$单调不增。
-\begin{zm}[$T=W+B$]
-记总均值为$\bar x$，$T=\sum_i\|x_i-\bar x\|^2$，$B=\sum_ln_l\|\bar x_l-\bar x\|^2$。则
+另一方面，固定各类中心时，把每个点派给欧氏距离平方最小的中心，自然使 $W$ 的每一项都降到最低。因此 K 均值交替执行的“分配”与“更新中心”两步，\textbf{每一步都保证 $W$ 单调不增}；由于 $n$ 个样品分成 $k$ 类的方案总数有限，算法必在有限步内停止（除了整体批量更新的 Lloyd 算法，实际软件还常用按样品逐个试探迁移的 Hartigan--Wong 算法，同样保证 $W$ 单调不增）。
+
+这里有两条极易混淆的概念务必分清：
+\begin{itemize}
+\item \textbf{停止条件 $\ne$ 优化目标}：优化目标是最小化 $W$；停止条件是判断迭代何时终止的规则（分组不再变动、中心移动小于容差，或触及最大迭代次数上限）。
+\item \textbf{局部最优 $\ne$ 全局最优}：$W$ 单调下降只能保证停在某个“局部低谷”，未必是全局最低点，因此最终分组强烈依赖初始点的选取。
+\end{itemize}
+
+借用方差分析的平方和分解，记总均值为 $\bar x$，总离差平方和 $T=\sum_i\|x_i-\bar x\|^2$，类间离差平方和 $B=\sum_{l=1}^k n_l\|\bar x_l-\bar x\|^2$，恒有 $T=W+B$：
+\begin{zm}[总平方和分解 $T=W+B$]
 \[
-T=\sum_l\sum_{i\in C_l}\|(x_i-\bar x_l)+(\bar x_l-\bar x)\|^2=W+B+2\sum_l(\bar x_l-\bar x)\trans\sum_{i\in C_l}(x_i-\bar x_l)=W+B.
+T=\sum_{l=1}^k\sum_{i\in C_l}\|(x_i-\bar x_l)+(\bar x_l-\bar x)\|^2=W+B+2\sum_{l=1}^k(\bar x_l-\bar x)\trans\sum_{i\in C_l}(x_i-\bar x_l)=W+B.
 \]
 \end{zm}
-\subsection{初始点的指定}
-初始点（initial cluster centres）是迭代开始时各类别的重心。不同的初始点可能导致不同结果。可以由程序随机指定，也可人工选择$k$个典型个案、按频数分布划分区间、采用核密度法等。
-\Example{耳朵测量数据}
-某医院康复专科门诊为修复耳缺损，测量300例患者正常侧耳朵的五项指标：耳长（EC）、耳宽（EK）、耳外展距（EZ）、耳型（EX）及耳垂型（ECX）。另计算两个指数：
+因为 $T$ 只取决于原数据而与分组无关，最小化 $W$ 严格等价于最小化 $W/T$，也等价于最大化类间平方和占比 $B/T$（即 $\text{between\_SS}/\text{total\_SS}$）。
+
+\subsection{初始点的指定与耳朵形态聚类实例}
+初始点（initial cluster centres）决定算法从哪里起步。常见的指定策略包括：由程序随机选取（并多套重复择优）、按专业经验人工挑选 $k$ 个典型个案、按分位数划分区间，或采用核密度峰值法等。下面通过一个完整的临床修复案例走通 K 均值聚类的全流程。
+
+\Example{例4\quad 300例耳朵测量数据的 K 均值聚类}
+某医院康复专科门诊为制备耳缺损修复模板，测量 300 例患者正常侧耳朵的五项原始指标：耳长（EC，cm）、耳宽（EK，cm）、耳外展距（EZ，cm）、耳型（EX）及耳垂型（ECX），并据此衍生出两个反映比例形态的指数：
 \[
 \mathrm{EI}=\frac{\text{耳宽}}{\text{耳长}}\times100\%,\qquad
 \mathrm{AI}=\frac{\text{耳外展距}}{\text{耳宽}}\times100\%.
 \]
-要求以EC、EK、EZ、EI、AI五个变量为依据进行聚类，找出各类具有代表性的耳朵，供临床修复耳缺损参考。数据：\texttt{ear.sav}（300例）。
-\Note{原例正文写作“EC、EX、EZ、EI、AI”，但结果表各列为EC、EK、EZ、EI、AI。按数据文件的变量标签（EC耳长、EK耳宽、EZ耳外展距、EI耳指数、AI外展指数、EX耳型、ECX耳垂型），并用课程数据复算，下列全部结果都由EC、EK、EZ、EI、AI得到，正文的EX应为EK。EX、ECX是分类变量，不宜直接放入K均值。}
-EI、AI由EC、EK、EZ算出，并非独立的测量。标准化后每个变量在欧氏距离中权重相同，耳宽EK同时出现在EK、EI、AI三个变量里，“宽窄”和“外展”方面的形状差异实际上被加了权。若希望长、宽、外展距等权，可只用三个原始测量，或只用EC与两个指数；结果应结合聚类的目的来选择。
-\subsection{数据探索}
-\begin{code}
-da \ROperator{<-} foreign\ROperator{::}\RFunction{read.spss}(\RString{"ear.sav"}, to.data.frame \ROperator{=} \RKeyword{TRUE})
-v \ROperator{<-} \RFunction{c}(\RString{"EC"}, \RString{"EK"}, \RString{"EZ"}, \RString{"EI"}, \RString{"AI"})   \RComment{\# 按变量名选取，不同版本文件列序不同}
-\RComment{\# 检查方差，看是否需要标化}
-\RFunction{cov}(da[, v])
-db \ROperator{<-} \RFunction{scale}(da[, v])
-\end{code}
+拟以 EC、EK、EZ、EI、AI 五个连续数值变量作 K 均值聚类，找出若干类具有代表性的耳型供临床参照。
+\Note{EX（耳型）与 ECX（耳垂型）是无序分类变量，不宜直接放入依赖欧氏距离与均值的 K 均值聚类。另外要留心指标间的隐含加权：EI、AI 由 EC、EK、EZ 推算而来，并非独立测量；标准化后五变量等权，耳宽 EK 同时出现在 EK、EI、AI 三个变量中，等于无形中加重了“宽窄与外展形状”的权重。若希望长、宽、外展距严格等权，可只用三项原始测量，具体取舍应服从临床修复需求。}
+
+\subsubsection{数据探索与标准化的必要性}
+先检查五个变量的样本协方差阵（表\ref{tab:ear-cov}）：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{耳测量数据的协方差阵}
+\captionof{table}{耳测量数据的协方差阵}\label{tab:ear-cov}
 \begin{tabular}{lrrrrr}\toprule
  &{\bfseries  EC }&{\bfseries  EK }&{\bfseries  EZ }&{\bfseries  EI }&{\bfseries  AI}\\\midrule
-EC & 0.28571639 & 0.07537258 & 0.05918261 & -1.10094177 & 0.42935444\\
-EK & 0.07537258 & 0.07985106 & 0.01307202 & 0.64979547 & -1.14300482\\
-EZ & 0.05918261 & 0.01307202 & 0.08433935 & -0.26581275 & 2.37003609\\
-EI & -1.10094177 & 0.64979547 & -0.26581275 & 19.15508520 & -21.41800780\\
-AI & 0.42935444 & -1.14300482 & 2.37003609 & -21.41800780 & 96.96404680\\
+EC & 0.28571639 & 0.07537258 & 0.05918261 & $-1.10094177$ & 0.42935444\\
+EK & 0.07537258 & 0.07985106 & 0.01307202 & 0.64979547 & $-1.14300482$\\
+EZ & 0.05918261 & 0.01307202 & 0.08433935 & $-0.26581275$ & 2.37003609\\
+EI & $-1.10094177$ & 0.64979547 & $-0.26581275$ & 19.15508520 & $-21.41800780$\\
+AI & 0.42935444 & $-1.14300482$ & 2.37003609 & $-21.41800780$ & 96.96404680\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
+\Note{对角线方差相差悬殊：以百分数计量的 EI、AI 方差高达 19.2 和 97.0，而以厘米计量的 EC、EK、EZ 方差均不足 0.3。若不先做标准化，欧氏距离将几乎完全被 AI 一个指标劫持。}
 
-\Note{方差差异巨大（EI、AI以\%计，方差为19和97；EC、EK、EZ以cm计，方差不足0.3），需要标化，否则距离几乎只由AI决定。}
-\subsection{按百分位数指定初始点}
-\begin{code}
-c1 \ROperator{<-} \RFunction{round}(\RFunction{quantile}(db[, \RNumber{1}], \RFunction{c}(\RNumber{0.1}, \RNumber{0.25}, \RNumber{0.5}, \RNumber{0.75}, \RNumber{0.9})), \RNumber{1})
-c2 \ROperator{<-} \RFunction{round}(\RFunction{quantile}(db[, \RNumber{2}], \RFunction{c}(\RNumber{0.1}, \RNumber{0.25}, \RNumber{0.5}, \RNumber{0.75}, \RNumber{0.9})), \RNumber{1})
-c3 \ROperator{<-} \RFunction{round}(\RFunction{quantile}(db[, \RNumber{3}], \RFunction{c}(\RNumber{0.1}, \RNumber{0.25}, \RNumber{0.5}, \RNumber{0.75}, \RNumber{0.9})), \RNumber{1})
-c4 \ROperator{<-} \RFunction{round}(\RFunction{quantile}(db[, \RNumber{4}], \RFunction{c}(\RNumber{0.1}, \RNumber{0.25}, \RNumber{0.5}, \RNumber{0.75}, \RNumber{0.9})), \RNumber{1})
-c5 \ROperator{<-} \RFunction{round}(\RFunction{quantile}(db[, \RNumber{5}], \RFunction{c}(\RNumber{0.1}, \RNumber{0.25}, \RNumber{0.5}, \RNumber{0.75}, \RNumber{0.9})), \RNumber{1})
-ca \ROperator{<-} \RFunction{cbind}(c1, c2, c3, c4, c5); ca
-\RFunction{kmeans}(db, ca)
-\end{code}
+\subsubsection{按百分位数指定初始点与五类划分结果}
+将 5 个变量标准化后，按各变量的 10\%、25\%、50\%、75\%、90\% 五个百分位数构造 5 个初始中心（表\ref{tab:ear-init}），执行 $k=5$ 的 K 均值聚类，收敛后的各类例数与标化中心见表\ref{tab:ear-centers}，300 例样本的具体归类见表\ref{tab:ear-assign}。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{按百分位数指定的初始中心}
+\captionof{table}{按百分位数指定的初始中心（标化尺度）}\label{tab:ear-init}
 \begin{tabular}{lrrrrr}\toprule
-{\bfseries 百分位数 }&{\bfseries  c1 }&{\bfseries  c2 }&{\bfseries  c3 }&{\bfseries  c4 }&{\bfseries  c5}\\\midrule
-10\% & -1.1 & -1.1 & -1.3 & -1.3 & -1.2\\
-25\% & -0.6 & -0.4 & -0.7 & -0.6 & -0.8\\
-50\% & 0.0 & -0.1 & 0.0 & 0.1 & 0.0\\
+{\bfseries 百分位数 }&{\bfseries  EC }&{\bfseries  EK }&{\bfseries  EZ }&{\bfseries  EI }&{\bfseries  AI}\\\midrule
+10\% & $-1.1$ & $-1.1$ & $-1.3$ & $-1.3$ & $-1.2$\\
+25\% & $-0.6$ & $-0.4$ & $-0.7$ & $-0.6$ & $-0.8$\\
+50\% & 0.0 & $-0.1$ & 0.0 & 0.1 & 0.0\\
 75\% & 0.7 & 0.6 & 0.7 & 0.7 & 0.7\\
 90\% & 1.1 & 1.0 & 1.1 & 1.1 & 1.2\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\subsection{分类结果}
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{五类的样本数与标化中心}
+\captionof{table}{五类的样本数与标化中心}\label{tab:ear-centers}
 \begin{tabular}{lrrrrrr}\toprule
 {\bfseries 类别 }&{\bfseries  例数 }&{\bfseries  EC }&{\bfseries  EK }&{\bfseries  EZ }&{\bfseries  EI }&{\bfseries  AI}\\\midrule
-1 & 24 & -0.68160270 & -1.89445350 & -0.02754703 & -1.34450640 & 1.16177120\\
-2 & 87 & -0.37033670 & 0.08444380 & -1.13378211 & 0.45323760 & -1.10602880\\
-3 & 73 & -0.74930260 & -0.31329150 & 0.26097356 & 0.42474140 & 0.38155090\\
-4 & 50 & 0.76329530 & 1.37778440 & 0.48436869 & 0.60310020 & -0.27338280\\
-5 & 66 & 0.98654670 & -0.11967680 & 0.84894952 & -1.03522200 & 0.82057460\\
+1 & 24 & $-0.68160270$ & $-1.89445350$ & $-0.02754703$ & $-1.34450640$ & 1.16177120\\
+2 & 87 & $-0.37033670$ & 0.08444380 & $-1.13378211$ & 0.45323760 & $-1.10602880$\\
+3 & 73 & $-0.74930260$ & $-0.31329150$ & 0.26097356 & 0.42474140 & 0.38155090\\
+4 & 50 & 0.76329530 & 1.37778440 & 0.48436869 & 0.60310020 & $-0.27338280$\\
+5 & 66 & 0.98654670 & $-0.11967680$ & 0.84894952 & $-1.03522200$ & 0.82057460\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{300例样本的类别（按观测顺序）}
+\captionof{table}{300例样本的类别归属（按观测顺序）}\label{tab:ear-assign}
 \begin{tabular}{lrrrrrrrrrrrrrrr}\toprule
 {\bfseries 编号 }&{\bfseries  1 }&{\bfseries  2 }&{\bfseries  3 }&{\bfseries  4 }&{\bfseries  5 }&{\bfseries  6 }&{\bfseries  7 }&{\bfseries  8 }&{\bfseries  9 }&{\bfseries  10 }&{\bfseries  11 }&{\bfseries  12 }&{\bfseries  13 }&{\bfseries  14 }&{\bfseries  15}\\\midrule
 1--15 & 4 & 3 & 3 & 5 & 5 & 3 & 3 & 2 & 3 & 4 & 2 & 1 & 3 & 5 & 5\\
@@ -593,83 +548,59 @@ ca \ROperator{<-} \RFunction{cbind}(c1, c2, c3, c4, c5); ca
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\subsection{优化目标与聚类效果评估}
-\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,labelsep=0pt]
-\item[Within cluster sum of squares]类内离均差平方和，等同于类内各样本点到类重心（类别中心）的欧氏距离平方和。
-\item[Total SS]总平方和，同方差分析中的定义。
-\item[Between SS]类间离差平方和。
-\end{description}
-优化目标（不是收敛准则）：K均值最小化$W$。总平方和$T$与分组无关，由$T=W+B$，等价于
-\[
-\min\left(\frac{\text{within\_SS}}{\text{total\_SS}}\right)
-\quad\text{或}\quad
-\max\left(\frac{\text{between\_SS}}{\text{total\_SS}}\right).
-\]
-何时停止迭代由前述停止条件决定。
-\begin{center}\begin{tabular}{cr}\toprule
-{\bfseries 类别}&{\bfseries 类内平方和}\\\midrule
-1&87.57103\\2&171.28537\\3&110.39236\\4&113.89450\\5&127.54928\\\bottomrule
+本例五类的类内离差平方和依次为：
+\begin{center}\small\begin{tabular}{cccccc}\toprule
+{\bfseries 类别}&1&2&3&4&5\\\midrule
+{\bfseries 类内平方和 $W_l$}&87.571&171.285&110.392&113.895&127.549\\\bottomrule
 \end{tabular}\end{center}
+合计类内平方和 $W=610.69$。标准化后总平方和为 $T=(n-1)p=299\times 5=1495$，因此类间平方和占总平方和的比例为
 \[
-\frac{\text{between\_SS}}{\text{total\_SS}}=1-\frac{610.69}{1495}=59.2\%.
+\frac{B}{T}=1-\frac{W}{T}=1-\frac{610.69}{1495}=59.2\%.
 \]
-标准化后$T=(n-1)p=299\times5=1495$。59.2\%只表示：在这5个变量、这种标准化方式、$k=5$和这组初始点之下，类间平方和占总平方和的比例。换一组变量、换尺度或换$k$，这个数都会变；它本身并不说明分类“好”或“正确”，还要结合各类的分离程度和专业意义来评价（见下文）。
-\subsection{类数的选择}\label{sec:k-number}
-对固定的数据，最优类内平方和随$k$增大而不增：把某一类再拆成两类，$W$不会变大；$k=n$时$W=0$。因此$B/T$总是随$k$增大，不能单独用来确定类数，只能看曲线在哪里变平（“肘部”）。
-\paragraph{轮廓系数} 对样品$i$，记$a(i)$为它到同类其他样品的平均距离，$b(i)$为它到其他各类样品平均距离中的最小值，
+切记：59.2\% 只是在“这 5 个变量、这种标准化、$k=5$ 与这组初值”下的相对比例，换个 $k$ 或换组变量都会随之波动，它本身绝不能直接证明数据里存在“5 个天然类别”。
+
+\subsection{类数的选择与聚类效果评估}\label{sec:k-number}
+对固定数据而言，最优类内平方和 $W$ 必然随类数 $k$ 的增大单调下降（把任意一类再拆成两半，$W$ 只会变小不会变大；极端到 $k=n$ 时 $W=0, B/T=100\%$）。因此不能单凭 $B/T$ 越大越好来定 $k$，必须引入更客观的辅助工具：
+\begin{enumerate}
+\item \textbf{肘部法（Elbow method）}：画出 $W$（或 $B/T$）随 $k$ 变化的折线，寻找斜率由陡转平的“拐点”。
+\item \textbf{轮廓系数（Silhouette coefficient）}：对每个样品 $i$，记 $a(i)$ 为它到同类其余样品的平均距离（类内紧密度），$b(i)$ 为它到最近一个其他类所有样品的平均距离（类间分离度），定义
 \[
 s(i)=\frac{b(i)-a(i)}{\max\{a(i),b(i)\}}\in[-1,1].
 \]
-$s(i)$接近1表示分得清楚，接近0表示处在两类边界，为负表示可能分错。全部样品的平均轮廓系数可用来比较不同的$k$；经验上0.26～0.50表示结构较弱，0.51以上表示结构合理。
-\paragraph{重抽样稳定性} (1) 对样品作有放回重抽样（或随机抽取80\%）；(2) 在重抽样数据上用同样的变量、标准化和$k$重新聚类；(3) 把每个原始类与重抽样结果中最相似的类配对，计算Jaccard系数（或调整兰德指数）；(4) 重复多次（如100次）取平均。平均Jaccard系数低于0.6的类不稳定，不宜作专业解释。R的\texttt{fpc::clusterboot()}可完成上述步骤。
+$s(i)$ 越接近 1，说明类内紧凑且离外类遥远，分得越清；接近 0 说明骑在两类边界上；为负则说明它离别类比离本类还近，很可能被分错了。全体样品的平均轮廓系数可跨不同 $k$ 横向比较：经验上 0.26--0.50 表示结构较弱，0.51 以上才表示分群结构合理。
+\item \textbf{重抽样稳定性检验}：对原始样品做有放回自助抽样（Bootstrap）或随机抽取 80\% 子样本 $\to$ 用相同设置重新聚类 $\to$ 将新类与原类按最大交并比配对并算 Jaccard 系数（或调整兰德指数 ARI）$\to$ 重复 100 次取均值。平均 Jaccard 系数低于 0.6 的类别极不稳定，不宜赋予强专业解释。
+\end{enumerate}
 
-耳测量例（标准化5变量，每个$k$用50套随机初始点）的复算结果如下：
+将上述评价指标应用于耳测量数据（$k=2\text{--}8$，每个 $k$ 均用 50 套随机初始点取全局较优解）：
 \begin{center}\small\begin{tabular}{lccccccc}\toprule
-{\bfseries $k$}&2&3&4&5&6&7&8\\\midrule
-$W$&1039.7&835.4&694.2&610.7&545.0&495.9&457.4\\
-$B/T$&30.5\%&44.1\%&53.6\%&59.2\%&63.5\%&66.8\%&69.4\%\\
+{\bfseries 类数 $k$}&2&3&4&5&6&7&8\\\midrule
+类内平方和 $W$&1039.7&835.4&694.2&610.7&545.0&495.9&457.4\\
+类间占比 $B/T$&30.5\%&44.1\%&53.6\%&59.2\%&63.5\%&66.8\%&69.4\%\\
 平均轮廓系数&0.29&0.25&0.26&0.26&0.26&0.26&0.24\\\bottomrule
 \end{tabular}\end{center}
-$B/T$平稳上升，看不到明显的肘部；平均轮廓系数在0.24～0.29之间，说明耳朵形态更像一个连续分布，并没有界限分明的自然类别。按百分位数指定初始点的$k=5$解与50套随机初始点的最优解相同（$B/T=59.2\%$）。所以这里选$k=5$，主要依据是临床上需要几种代表性耳型，而不是数据中存在5个天然的类。
+可以看到，$B/T$ 一路平缓爬升，完全看不到明显肘部；平均轮廓系数始终徘徊在 0.24--0.29 之间。这透露出一个非常重要的科学事实：人的耳朵形态其实是连续渐变的分布，并不存在天然的 5 种离散族群。本例选 $k=5$（且按百分位数指定初值的解恰好与 50 套随机初值的最优解重合，均为 $B/T=59.2\%$），核心依据是\textbf{临床修复需要 5 种代表性耳模}，而不是数据里客观存在 5 个彼此隔离的自然群体。
+
 \begin{sikao}[为什么不能只看 $B/T$？给“毫无结构的均匀随机点”聚类的警示]
 K 均值聚类的优化目标就是把类内平方和 $W$ 压到最小（等价于把 $B/T$ 推到最大）。既然算法天生冲着把 $B/T$ 拉高去，哪怕数据里根本没有任何自然分群，它也能硬切出很高的 $B/T$。
 
-下面在单位正方形里均匀撒下 100 个完全没有群组结构的随机点，强行用 K 均值分成 3 类，再与一份真正由 3 个正态群组成的数据作对比：
-\par\noindent\begin{rcode}
-library(cluster)
-set.seed(3)
-u <- matrix(runif(200),100,2)                     # 无结构：均匀分布
-km <- kmeans(u,3,nstart=20)
-km$betweenss/km$totss; mean(silhouette(km$cluster,dist(u))[,3])
-v <- rbind(matrix(rnorm(70,0,.5),35), matrix(rnorm(70,3,.5),35),
-           cbind(rnorm(30,0,.5),rnorm(30,3,.5)))  # 真有3个群
-km2 <- kmeans(v,3,nstart=20)
-km2$betweenss/km2$totss; mean(silhouette(km2$cluster,dist(v))[,3])
-\end{rcode}
-\begin{routput}
-[1] 0.664
-[1] 0.427
-[1] 0.885
-[1] 0.678
-\end{routput}
+下面对比三种情形的 K 均值结果：一是在单位正方形里均匀撒下 100 个完全没有分群结构的随机点并强行分 3 类；二是由 3 个分离良好的二维正态点群组成的 100 个点分 3 类；三是前述 300 例耳测量数据分 5 类：
+\begin{center}\small
+\begin{tabular}{lcc}\toprule
+{\bfseries 数据结构情形}&{\bfseries 类间平方和占比 $B/T$}&{\bfseries 平均轮廓系数}\\\midrule
+纯随机均匀噪声（无结构，硬分 3 类）&66.4\%&0.427\\
+真实 3 个分离正态群（分 3 类）&88.5\%&0.678\\
+耳测量资料（连续渐变形态，分 5 类）&59.2\%&0.260\\\bottomrule
+\end{tabular}
+\end{center}
 结果非常发人深省：纯均匀噪声切成 3 类，$B/T$ 竟然高达 66.4\%——比刚才耳测量资料分 5 类的 59.2\% 还要高！所以单独拿一个“$B/T$ 达到百分之五六十”根本证明不了数据里真的存在天然类别。
 
-相比之下，平均轮廓系数诚实得多：真有 3 个群时达到 0.68，无结构噪声只有 0.43，而耳测量资料停在 0.26 左右。这正印证了前文的判断：人的耳朵形态本来是连续渐变的，并不存在泾渭分明的天然“五种耳型”。临床上按 $k=5$ 挑出 5 只代表性耳朵依然实用，但心里必须清楚——这是为了临床方便对连续分布做的人为分档，而不是发现了自然界里的五个离散族群。
+相比之下，平均轮廓系数诚实得多：真有 3 个群时达到 0.678，无结构噪声只有 0.427，而耳测量资料停在 0.26 左右。这正印证了前文的判断：人的耳朵形态本来是连续渐变的，并不存在泾渭分明的天然“五种耳型”。临床上按 $k=5$ 挑出 5 只代表性耳朵依然实用，但心里必须清楚——这是为了临床方便对连续分布做的人为分档，而不是发现了自然界里的五个离散族群。
 \end{sikao}
+
 \subsection{还原到原量纲：代表性耳朵}
-标准化中心不便临床使用。把中心乘回各变量的标准差、加上均数，即还原到原量纲；再在每类中找离中心最近的实际病例，作为该类的“代表性耳朵”：
-\begin{code}
-km \ROperator{<-} \RFunction{kmeans}(db, ca)
-mu \ROperator{<-} \RFunction{attr}(db, \RString{"scaled:center"}); sdv \ROperator{<-} \RFunction{attr}(db, \RString{"scaled:scale"})
-\RFunction{sweep}(\RFunction{sweep}(km\ROperator{\$}centers, \RNumber{2}, sdv, \RString{"*"}), \RNumber{2}, mu, \RString{"+"})   \RComment{\# 原量纲中心}
-rep.id \ROperator{<-} \RFunction{sapply}(\RNumber{1}\ROperator{:}\RNumber{5}, \RKeyword{function}(l) \{
-  idx \ROperator{<-} \RFunction{which}(km\ROperator{\$}cluster \ROperator{==} l)
-  idx[\RFunction{which.min}(\RFunction{rowSums}(\RFunction{sweep}(db[idx, , drop \ROperator{=} \RKeyword{FALSE}], \RNumber{2}, km\ROperator{\$}centers[l, ])\ROperator{\textasciicircum{}}\RNumber{2}))]
-\})
-da[rep.id, v]
-\end{code}
+标化后的类中心（如 EC $=-0.68$）不便医生直观使用。把标化中心乘回各变量的样本标准差再加上样本均数，就还原到了有临床单位的原量纲中心；再在每类中找出离该类中心（按标化欧氏距离）最近的实际患者，便得到每类的“代表性耳朵”：
 \begin{center}\small\begin{tabular}{lcccccccccccc}\toprule
-&&\multicolumn{5}{c}{\bfseries 原量纲类中心}&&\multicolumn{5}{c}{\bfseries 离中心最近的病例}\\\cmidrule(lr){3-7}\cmidrule(lr){9-13}
+&&\multicolumn{5}{c}{\bfseries 原量纲类中心}&&\multicolumn{5}{c}{\bfseries 离中心最近的代表病例}\\\cmidrule(lr){3-7}\cmidrule(lr){9-13}
 {\bfseries 类}&{\bfseries 例数}&EC&EK&EZ&EI&AI&{\bfseries 编号}&EC&EK&EZ&EI&AI\\\midrule
 1&24&5.94&2.68&1.88&45.3&70.6&68&6.1&2.8&1.9&45.9&67.9\\
 2&87&6.11&3.24&1.56&53.2&48.2&260&6.2&3.3&1.6&53.2&48.5\\
@@ -677,95 +608,100 @@ da[rep.id, v]
 4&50&6.71&3.61&2.03&53.9&56.4&93&6.9&3.7&2.0&53.6&54.1\\
 5&66&6.83&3.18&2.14&46.7&67.2&15&6.7&3.2&2.1&47.8&65.6\\\bottomrule
 \end{tabular}\end{center}
-EC、EK、EZ单位为cm，EI、AI单位为\%。各类大致为：1类短而窄、外展较大；2类中等大小、贴头（外展最小）；3类短、宽度中等、外展中等；4类长而宽；5类长而窄、外展较大。编号68、260、84、93、15这5例的实际耳朵即可作为修复时参照的代表。
-\subsection{程序随机指定初始点}
-直接输入$k$值。每次运行的结果可能不同。
-\begin{code}
-k \ROperator{<-} \RNumber{5}
-g \ROperator{<-} \RFunction{kmeans}(db, k)
-g\ROperator{\$}centers
-k \ROperator{<-} \RNumber{4}
-g \ROperator{<-} \RFunction{kmeans}(db, k)
-g\ROperator{\$}centers
-\end{code}
+EC、EK、EZ 单位为 cm，EI、AI 单位为 \%。五类耳型的临床画像立刻鲜活起来：1 类短而窄、外展较大；2 类中等大小、贴头（外展最小）；3 类短、宽度与外展均中等；4 类长而宽；5 类长而窄、外展较大。编号 68、260、84、93、15 这 5 例实际患者的耳模即可作为临床修复的参照基准。
+
+\subsection{随机初始点的不稳定性与多套初值择优}
+如果不人工指定初始点，而只让算法单次随机抽取 $k$ 个点起步，由于局部最优的存在，每次运行得到的类中心和分组往往不尽相同。表\ref{tab:rand-init}展示了耳测量数据仅用单次随机初始点时（$k=5$ 运行 1 次，$k=4$ 重复运行 3 次）的结果：三次 $k=4$ 运行的类别中心明显不一致。
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{随机初始点得到的标化类别中心}
+\captionof{table}{单次随机初始点得到的标化类别中心}\label{tab:rand-init}
 \begin{tabular}{llrrrrr}\toprule
 \textbf{设置/运行}&\textbf{类别}&\textbf{EC}&\textbf{EK}&\textbf{EZ}&\textbf{EI}&\textbf{AI}\\\midrule
-\multirow{5}{*}{$k=5$} & 1 & -0.47173490 & 0.38037882 & 0.57018830 & 0.86005170 & 0.28540470\\
- & 2 & -0.93000630 & -0.13683475 & -1.44698450 & 0.81911760 & -1.29576260\\
- & 3 & -0.66961030 & -1.33867575 & -0.04299810 & -0.76302790 & 0.74908390\\
- & 4 & 0.47183800 & 0.66283512 & -0.53548830 & 0.16830930 & -0.81491080\\
- & 5 & 1.06647380 & 0.09343839 & 0.93191100 & -0.90652000 & 0.78034750\\
+\multirow{5}{*}{$k=5$} & 1 & $-0.47173490$ & 0.38037882 & 0.57018830 & 0.86005170 & 0.28540470\\
+ & 2 & $-0.93000630$ & $-0.13683475$ & $-1.44698450$ & 0.81911760 & $-1.29576260$\\
+ & 3 & $-0.66961030$ & $-1.33867575$ & $-0.04299810$ & $-0.76302790$ & 0.74908390\\
+ & 4 & 0.47183800 & 0.66283512 & $-0.53548830$ & 0.16830930 & $-0.81491080$\\
+ & 5 & 1.06647380 & 0.09343839 & 0.93191100 & $-0.90652000$ & 0.78034750\\
 \cmidrule(lr){1-7}
-\multirow{4}{*}{$k=4$，第1次} & 1 & 1.23474240 & 1.00974607 & 0.23644540 & -0.20020600 & -0.30578870\\
- & 2 & 0.21512140 & -0.86994045 & 0.55697720 & -1.09478240 & 1.02540860\\
- & 3 & -0.55779840 & -0.07646648 & -1.03017810 & 0.47655890 & -0.92855330\\
- & 4 & -0.33233610 & 0.41458886 & 0.71851850 & 0.74744290 & 0.40214590\\
+\multirow{4}{*}{$k=4$，第1次} & 1 & 1.23474240 & 1.00974607 & 0.23644540 & $-0.20020600$ & $-0.30578870$\\
+ & 2 & 0.21512140 & $-0.86994045$ & 0.55697720 & $-1.09478240$ & 1.02540860\\
+ & 3 & $-0.55779840$ & $-0.07646648$ & $-1.03017810$ & 0.47655890 & $-0.92855330$\\
+ & 4 & $-0.33233610$ & 0.41458886 & 0.71851850 & 0.74744290 & 0.40214590\\
 \cmidrule(lr){1-7}
-\multirow{4}{*}{$k=4$，第2次} & 1 & -0.34752740 & 0.12352200 & -1.13844679 & 0.46927834 & -1.12862640\\
- & 2 & -0.97562040 & -0.96322620 & 0.06379143 & -0.04123529 & 0.60274110\\
- & 3 & 0.92162320 & -0.25996660 & 0.77040502 & -1.11960365 & 0.83796470\\
- & 4 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & -0.12724190\\
+\multirow{4}{*}{$k=4$，第2次} & 1 & $-0.34752740$ & 0.12352200 & $-1.13844679$ & 0.46927834 & $-1.12862640$\\
+ & 2 & $-0.97562040$ & $-0.96322620$ & 0.06379143 & $-0.04123529$ & 0.60274110\\
+ & 3 & 0.92162320 & $-0.25996660$ & 0.77040502 & $-1.11960365$ & 0.83796470\\
+ & 4 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & $-0.12724190$\\
 \cmidrule(lr){1-7}
-\multirow{4}{*}{$k=4$，第3次} & 1 & 0.73422560 & 1.18069880 & 0.61786590 & 0.44483660 & -0.06691626\\
- & 2 & -0.99670010 & -0.64423310 & 0.13653890 & 0.32425000 & 0.47130587\\
- & 3 & -0.30847770 & 0.12267940 & -1.10264660 & 0.42611670 & -1.09548297\\
- & 4 & 0.68654100 & -0.56818940 & 0.66733310 & -1.22008960 & 0.93892307\\
+\multirow{4}{*}{$k=4$，第3次} & 1 & 0.73422560 & 1.18069880 & 0.61786590 & 0.44483660 & $-0.06691626$\\
+ & 2 & $-0.99670010$ & $-0.64423310$ & 0.13653890 & 0.32425000 & 0.47130587\\
+ & 3 & $-0.30847770$ & 0.12267940 & $-1.10264660$ & 0.42611670 & $-1.09548297$\\
+ & 4 & 0.68654100 & $-0.56818940$ & 0.66733310 & $-1.22008960$ & 0.93892307\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
 
-\subsection{多套初始点}
-\texttt{nstart=n}随机指定$n$套初始中心，每套分别迭代到收敛，取$W$最小的一套作为结果。
-\Note{“迭代30遍”的说法不确切。\texttt{nstart = 30}是用30套初始中心各运行一次再择优；每次运行的迭代次数上限由\texttt{iter.max}控制（默认10）。}
-\begin{code}
-k \ROperator{<-} \RNumber{4}
-g \ROperator{<-} \RFunction{kmeans}(db, k, nstart \ROperator{=} \RNumber{30})
-g\ROperator{\$}centers
-\end{code}
+克服初值依赖的标准做法是\textbf{多套随机初始点重复寻优}：例如一次性随机生成 30 套（或 50 套）不同的初始中心，让每一套都独立迭代至收敛，再从中挑出类内平方和 $W$ 最小的一组作为最终输出（并固定随机数种子以确保结果可复现）。
+\Note{务必区分“多套随机初始点”与“最大迭代次数”两个参数：30 套随机初始点指的是从 30 个不同起点各跑一遍完整聚类再择优，而不是“只跑一次、把内部迭代次数设为 30 遍”。}
+
+表\ref{tab:nstart}展示了对 $k=4$ 每次采用 30 套随机初值择优、连续重复 3 次的结果：
 \par\addvspace{5pt}\begin{center}\begin{minipage}{\linewidth}\centering
 \small
-\captionof{table}{\texttt{nstart=30} 的三次运行结果}\label{tab:nstart}
+\captionof{table}{多套随机初始点（30 套择优）的三次重复运行结果}\label{tab:nstart}
 \begin{tabular}{llrrrrr}\toprule
-\textbf{设置/运行}&\textbf{类别}&\textbf{EC}&\textbf{EK}&\textbf{EZ}&\textbf{EI}&\textbf{AI}\\\midrule
-\multirow{4}{*}{第1次} & 1 & 0.92162320 & -0.25996660 & 0.77040502 & -1.11960365 & 0.83796470\\
- & 2 & -0.34752740 & 0.12352200 & -1.13844679 & 0.46927834 & -1.12862640\\
- & 3 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & -0.12724190\\
- & 4 & -0.97562040 & -0.96322620 & 0.06379143 & -0.04123529 & 0.60274110\\
+\textbf{运行次序}&\textbf{类别}&\textbf{EC}&\textbf{EK}&\textbf{EZ}&\textbf{EI}&\textbf{AI}\\\midrule
+\multirow{4}{*}{第1次} & 1 & 0.92162320 & $-0.25996660$ & 0.77040502 & $-1.11960365$ & 0.83796470\\
+ & 2 & $-0.34752740$ & 0.12352200 & $-1.13844679$ & 0.46927834 & $-1.12862640$\\
+ & 3 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & $-0.12724190$\\
+ & 4 & $-0.97562040$ & $-0.96322620$ & 0.06379143 & $-0.04123529$ & 0.60274110\\
 \cmidrule(lr){1-7}
-\multirow{4}{*}{第2次} & 1 & 0.92162320 & -0.25996660 & 0.77040502 & -1.11960365 & 0.83796470\\
- & 2 & -0.97562040 & -0.96322620 & 0.06379143 & -0.04123529 & 0.60274110\\
- & 3 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & -0.12724190\\
- & 4 & -0.34752740 & 0.12352200 & -1.13844679 & 0.46927834 & -1.12862640\\
+\multirow{4}{*}{第2次} & 1 & 0.92162320 & $-0.25996660$ & 0.77040502 & $-1.11960365$ & 0.83796470\\
+ & 2 & $-0.97562040$ & $-0.96322620$ & 0.06379143 & $-0.04123529$ & 0.60274110\\
+ & 3 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & $-0.12724190$\\
+ & 4 & $-0.34752740$ & 0.12352200 & $-1.13844679$ & 0.46927834 & $-1.12862640$\\
 \cmidrule(lr){1-7}
-\multirow{4}{*}{第3次} & 1 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & -0.12724190\\
- & 2 & -0.34752740 & 0.12352200 & -1.13844679 & 0.46927834 & -1.12862640\\
- & 3 & 0.92162320 & -0.25996660 & 0.77040502 & -1.11960365 & 0.83796470\\
- & 4 & -0.97562040 & -0.96322620 & 0.06379143 & -0.04123529 & 0.60274110\\
+\multirow{4}{*}{第3次} & 1 & 0.43309520 & 1.06931640 & 0.48417739 & 0.62832488 & $-0.12724190$\\
+ & 2 & $-0.34752740$ & 0.12352200 & $-1.13844679$ & 0.46927834 & $-1.12862640$\\
+ & 3 & 0.92162320 & $-0.25996660$ & 0.77040502 & $-1.11960365$ & 0.83796470\\
+ & 4 & $-0.97562040$ & $-0.96322620$ & 0.06379143 & $-0.04123529$ & 0.60274110\\
 \bottomrule\end{tabular}
 \end{minipage}\end{center}
-表\ref{tab:nstart}三次运行得到的是同一组4个中心，只是类别编号不同。例如中心$(0.92,\allowbreak-0.26,\allowbreak0.77,\allowbreak-1.12,\allowbreak0.84)$在第1、2次编为1类，在第3次编为3类。类别编号本身没有意义，对编号作置换不改变分组，$W$与$B/T$（53.6\%）也完全相同。比较不同运行的结果时，应按中心或成员配对，而不是按编号。相比之下，不设\texttt{nstart}的三次$k=4$运行中，只有第2次达到这一最优解，第1、3次停在了不同的局部最优。
+细看表\ref{tab:nstart}，三次运行稳定收敛到了\textbf{完全相同的 4 个类中心}，区别仅仅在于类别编号的排列次序——例如中心 $(0.92,\allowbreak-0.26,\allowbreak0.77,\allowbreak-1.12,\allowbreak0.84)$ 在第 1、2 次编为 1 类，在第 3 次编为 3 类。类别编号本身毫无序数意义，对编号作置换不改变分组实质，$W$ 与 $B/T$（53.6\%）也分毫不差；比较不同运行的结果时，应按类中心或成员配对，绝不能只按编号硬比。回头对照表\ref{tab:rand-init}，单次随机起步的三次 $k=4$ 运行中只有第 2 次碰巧撞上了这组最优解，第 1、3 次都陷在了较差的局部最优里。
+
+\subsection{层次聚类与 K 均值聚类的系统对比}
+结束本章之前，把两大聚类家族的核心特性并列对比，方便根据数据规模与研究目的合理选型：
+\begin{center}\small
+\begin{tabular}{l>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{5.5cm}}\toprule
+\textbf{比较维度}&\textbf{层次聚类（系统聚类）}&\textbf{K 均值聚类（快速聚类）}\\\midrule
+是否预设类数 $k$&不需要，输出完整树状图事后截取&必须预先指定 $k$\\
+适用样本量&中小样本（计算量 $O(n^2)\text{--}O(n^3)$）&大样本（计算量近似与 $n$ 线性相关）\\
+支持距离类型&任意距离/相似矩阵（含分类、混合变量）&默认依赖欧氏距离平方与均值中心（连续变量）\\
+结果确定性&给定距离与算法后结果唯一&受初始点影响，需多套初值择优与设随机种子\\
+分组可调整性&贪心合并，早期分错无法回溯调整&迭代重分配，可动态修正样品归属\\
+类形状偏好&取决于类间距离定义（如最短法可识长条）&偏好大致球形、大小相近的凸状类群\\\bottomrule
+\end{tabular}
+\end{center}
 
 \begin{chaptersummary}{本章小结：聚类分析}
-研究目的&在没有类别标签的情况下，把相似的样品（Q型）或指标（R型）归类，属于探索性分析\\
-优化准则&层次聚类：按选定的类间距离逐步合并（Ward法每步使$W$增加最少）；K均值：最小化类内平方和$W$，等价于最大化$B/T$\\
-主要条件&相似性度量要与变量类型匹配；数值变量量纲不同须先标准化；马氏距离要求协方差阵可逆；K均值适合大致球形、大小相近的类，须预先给定$k$\\
-结果解释&聚类树、类中心（应还原到原量纲）、各类代表个体；结合$B/T$曲线、轮廓系数、重抽样稳定性与专业意义判断类数和效果\\
-常见误用&把相似度当距离（配合例0.6应为距离0.4）；不分对称与不对称二值变量；以为\texttt{dist()}会自动标准化；只凭$B/T$定类数；按编号比较不同运行的结果；把任何数据都“分出来”的类当作天然存在的类别\\
+研究目的&在没有类别标签的情况下，把相似的样品（Q 型）或指标（R 型）自动归类，属于无监督探索性分析\\
+优化准则&层次聚类按选定类间距离逐步合并（Ward 法每步使 $W$ 增加最少）；K 均值最小化类内平方和 $W$，等价于最大化 $B/T$\\
+主要条件&不要求正态分布，无常规 $P$ 值；距离度量须与变量类型匹配；连续变量量纲不同须先标准化；马氏距离要求 $S$ 可逆；K 均值适用于连续变量、须预设 $k$\\
+结果解释&树状图、冰柱图、类中心（还原到原量纲）与代表病例；结合 $B/T$ 肘部、轮廓系数、重抽样稳定性与专业意义共同评估\\
+常见误用&把相似度当距离（如配合度 0.6 误作距离 0.6）；混淆对称与不对称二值变量；误以为中心化会改变距离或软件会自动标准化；只凭 $B/T$ 确定类数；按类别编号直接比较不同次 K 均值结果；把噪声中硬切出来的群当作天然类别\\
 \end{chaptersummary}
 
 \begin{fuxi}[复习题]
 \begin{enumerate}
-\item 两个变量的单位分别为cm和kg，说明直接计算欧氏距离存在的问题，以及标准化所隐含的假定。\\
-\textit{答：方差大的变量主导距离；标准化后各变量对平方距离的平均贡献相同，即假定各变量同等重要。}
+\item 两个变量的单位分别为 cm 和 kg，说明直接计算欧氏距离存在的问题，以及标准化所隐含的假定。\\
+\textit{答：方差（数值尺度）大的变量会主导欧氏距离；标准化后每个变量对所有样品对平方距离的平均贡献均为 2，隐含假定各变量在聚类中同等重要。}
 \item 比较马氏距离与标准化欧氏距离。\\
-\textit{答：标准化欧氏距离仅消除量纲（方差）的影响；马氏距离同时考虑变量间的相关，相当于先作白化变换再计算欧氏距离。}
-\item 两名患者均无某种罕见症状，比较简单配合系数与Jaccard系数对这一情况的处理。\\
-\textit{答：简单配合系数将(0,0)计为相同；Jaccard系数排除(0,0)，适用于仅阳性取值有意义的不对称二值变量。}
-\item 说明最短距离法容易出现的现象，以及Ward法所得类别的特点。\\
-\textit{答：最短距离法易出现链式效应；Ward法倾向于得到大小较均衡、近似球形的类。}
-\item 说明K均值聚类需尝试多套初始点的原因，以及$B/T$在确定类数中的作用。\\
-\textit{答：K均值法只能保证收敛到局部最优，结果依赖初始点。$B/T$随$k$增大而不减，只能观察其“肘部”，类数应结合轮廓系数、稳定性与专业需要确定。}
+\textit{答：标准化欧氏距离只消除量纲（方差）差异，未消除变量间的相关性；马氏距离相当于先作白化变换消除量纲与相关，再计算欧氏距离，具有线性变换不变性，但要求样本协方差阵 $S$ 可逆且样本量充分。}
+\item 两名患者均无某种罕见症状，比较简单配合系数与 Jaccard 系数对这一情况的处理。\\
+\textit{答：简单配合系数将 $(0,0)$ 计为一致（适合对称二值变量）；Jaccard 系数将 $(0,0)$ 排除在分子分母之外（适合仅阳性取值有意义的不对称二值变量）。}
+\item 在国民体质指标的 R 型聚类中，说明用 $1-r$ 与 $1-|r|$ 对负相关指标归类的区别。\\
+\textit{答：$1-r$ 将强负相关视作最远（距离接近 2），适合关注变动方向一致性的情形；$1-|r|$ 将强负相关与强正相关同等视作相近，适合以剔除信息冗余为目的的变量聚类与优选。}
+\item 说明最短距离法容易出现的现象、重心法的潜在缺陷，以及 Ward 法所得类别的特点。\\
+\textit{答：最短距离法易产生链式效应；重心法合并高度可能不单调，导致树状图倒置；Ward 法每步最小化类内离差平方和增量，倾向得到大小较均衡、紧凑近球形的类。}
+\item 说明 K 均值聚类需尝试多套随机初始点的原因，以及 $B/T$ 在确定类数中的作用与局限。\\
+\textit{答：K 均值只能保证收敛到局部最优，单次随机初值可能陷入次优解，多套初值择优可提高逼近全局最优的机会。$B/T$ 随 $k$ 增大单调不减，且对均匀随机噪声也能切出很高的 $B/T$，因此只能辅助看“肘部”，不能单独定类数，必须结合轮廓系数、重抽样稳定性与专业需要综合判定。}
 \end{enumerate}
 \end{fuxi}
