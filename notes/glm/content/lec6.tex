@@ -21,7 +21,7 @@
 低收入&144&237&68\\
 中收入&123&148&34\\
 高收入&17&17&26\\\bottomrule\end{tabular}\par\smallskip\footnotesize $^*$原表印作160；$67+36+3=106$，白人合计 $106+230+71=407$，与有色人种合计407相同。第一个表的行变量是肤色，原表头误作“家庭收入”。}
-采用 $\chi^2$ 检验对上述 $R\times C$ 列联表分析任意两因素之间的关系，做法正确吗？混杂因素？
+面对上面这样的三维列联表，许多初学者习惯先把其中一个变量合并掉、压缩成几张二维列联表，再逐一对任意两因素做 $\chi^2$ 检验。这种做法是否可靠？如果第三个变量恰好是混杂因素，强行压缩维度会发生什么？下面的辛普森悖论给出了最有说服力的警示。
 \subsection{辛普森悖论（Simpson's paradox）}
 \sourcepages{7}{7-10}
 将高维列联表压缩为多个二维列联表进行分析时候，可能会出现奇怪的结果。
@@ -48,32 +48,19 @@ $A_2$&5050&1095&6145\\
 \text{对 }B_2\text{（新疗法）而言，重症:非重症}=10000:100.
 \]
 新疗法几乎都用在了原本死亡风险极高的重症患者身上，常规疗法则主要用在非重症患者身上。当第三变量（病情严重程度）既强烈影响结局，又在两个处理组间分布极不均衡时，它就是典型的混杂因素；粗暴合并会把它造成的差异全部算到治疗方案头上，从而扭曲两变量间关联的大小甚至方向。
-\begin{sikao}[辛普森悖论的模型分析]
-将癌症数据整理为$2\times2\times2$频数表，分别估计未调整与调整病情时新疗法的存活OR：
-\par\noindent
-\begin{coursecode}{R}
-ca <- expand.grid(A=c("死亡","存活"), B=c("常规","新"), C=c("重症","非重症"))
-ca$n <- c(950,50,9000,1000, 5000,5000,5,95)
-w  <- reshape(ca, idvar=c("B","C"), timevar="A", direction="wide")   # 改成宽格式
-lc <- glm(cbind(n.存活,n.死亡)~B,   binomial, w)    # 不调整病情
-lg <- glm(cbind(n.存活,n.死亡)~B+C, binomial, w)    # 调整病情
-exp(coef(lc)["B新"]); exp(coef(lg)["B新"])
-ll <- glm(n~A*B + A*C + B*C, poisson, ca)          # 无三阶交互的对数线性模型
-coef(ll)[c("A存活:B新","A存活:C非重症")]; coef(lg)[c("B新","C非重症")]
-\end{coursecode}
-\begin{routput}
-      B新 
-0.1432702 
-    B新 
-3.38963
-    A存活:B新 A存活:C非重症 
-     1.220721      3.405542 
-     B新  C非重症 
-1.220721 3.405542 
-\end{routput}
-未调整病情时，新疗法存活的OR仅为0.14；调整病情后OR为3.39，即在病情相同的患者中新疗法的效果明显较好。其原因在于新疗法主要用于重症患者（10000:100），而重症患者本身存活率较低。
-
-输出的后两行表明：以生存状态A为结局的logistic回归\texttt{A\textasciitilde B+C}，与含$AB$、$AC$、$BC$三个交互项的对数线性模型给出相同的系数。对数线性模型中$A$与$B$的交互项即logistic回归中$B$的对数OR，$BC$项相当于对自变量间的关联不加限制。因此，列联表中有一个变量为结局时，对数线性模型与logistic回归等价，后者更为直接；各变量地位相同、关注整体关联结构时，宜采用对数线性模型。
+\begin{sikao}[辛普森悖论的回归与对数线性模型透视]
+把上述癌症数据整理为 $2\times2\times2$ 频数表，分别拟合以下三个模型：（1）不调整病情的粗 Logistic 回归（结局：存活 vs 死亡，仅含治疗方案 $B$）；（2）调整病情的多因素 Logistic 回归（同时纳入治疗方案 $B$ 与病情 $C$）；（3）含全部二阶项、无三阶交互项的对数线性模型 $(AB,AC,BC)$（参照水平取死亡、常规疗法、重症）。三种模型给出的核心参数对照如下：
+\begin{center}\small
+\begin{tabular}{llrr}\toprule
+模型设定&对应参数项&系数估计值&对应优势比 OR\\\midrule
+未调整病情 Logistic 回归&新疗法（$B_{\text{新}}$）&$-1.9430$&0.143\\
+调整病情 Logistic 回归&新疗法（$B_{\text{新}}$）&1.2207&3.390\\
+&非重症（$C_{\text{非重症}}$）&3.4055&30.131\\\midrule
+对数线性模型 $(AB,AC,BC)$&存活$\times$新疗法（$A_{\text{存活}}:B_{\text{新}}$）&1.2207&3.390\\
+&存活$\times$非重症（$A_{\text{存活}}:C_{\text{非重症}}$）&3.4055&30.131\\\bottomrule
+\end{tabular}
+\end{center}
+这张表同时揭示了两个关键道理：第一，未调整病情时，新疗法存活的粗 OR 仅为 $0.143$，看似严重有害；调整病情后条件 OR 跃升至 $3.390$，方向彻底反转——原因正是新疗法几乎全用于重症患者（$10000:100$），而重症本身的死亡风险极高。第二，调整病情的 Logistic 回归与含 $(AB,AC,BC)$ 的对数线性模型给出了\textbf{分毫不差}的系数估计（$1.2207$ 与 $3.4055$）：对数线性模型中结局 $A$ 与因素 $B$ 的交互项正是 Logistic 回归中 $B$ 的对数 OR，而 $BC$ 项则相当于对两个解释变量间的关联不加限制。因此，当列联表中存在明确的二分类结局时，对数线性模型与 Logistic 回归在数学上严格等价，后者更为直接；当所有分类变量地位平等、目标是理清整张表的关联网络时，则应选用对数线性模型。
 \end{sikao}
 \subsection{学习要点}
 \sourcepages{7}{14}
@@ -141,7 +128,12 @@ u_{12}(ij)&=\ln F_{ij}-\overline{\ln F}_{i\cdot}-\overline{\ln F}_{\cdot j}+\ove
 \sum_i u_1(i)=\sum_j u_2(j)=0,\qquad
 \sum_i u_{12}(i,j)=\sum_j u_{12}(i,j)=0.
 \]
-\textbf{约束与可识别性}\quad 不加约束时，$u$、$u_1(1),u_1(2)$、$u_2(1),u_2(2)$、$u_{12}(11),\ldots,u_{12}(22)$ 共9个参数只对应4个格子，可以互相加减常数而不改变 $F_{ij}$，参数不可识别。零和约束（或“参照水平取0”的约束，软件中更常用）使 $u_1$、$u_2$、$u_{12}$ 各只剩1个自由参数，加上 $u$ 共4个，与4个格子一一对应，即饱和模型。约束只是选定一种参数化，不影响拟合值和检验；但参数的数值与约束有关，解释参数时必须先说明用的是哪种约束。在多项抽样下总数 $n$ 固定，$u$ 由 $\sum F_{ij}=n$ 决定，固定总数的四格表只有3个自由的概率参数（如 $p_{11},p_{12},p_{21}$），分别对应 $u_1$、$u_2$、$u_{12}$。
+\textbf{约束与可识别性}\quad 不加约束时，$u$、$u_1(1),u_1(2)$、$u_2(1),u_2(2)$、$u_{12}(11),\ldots,u_{12}(22)$ 共9个参数只对应4个格子，可以互相加减常数而不改变 $F_{ij}$，参数不可识别。零和约束或“参照水平取0”约束均使 $u_1$、$u_2$、$u_{12}$ 各只剩1个自由参数，加上 $u$ 共4个，与4个格子一一对应，即饱和模型。约束只是选定一种参数化，不影响拟合值与检验，但\textbf{会改变参数估计值与对数 OR 之间的倍数关系}，读结果时务必先确认采用的是哪一种约束：
+\ctable{对数线性模型两种常用参数化约束的对照（以 $2\times2$ 表为例）}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.4cm}X}\toprule
+参数化约束&约束条件&截距 $u$ 的含义&交互项与 $\ln\OR$ 的关系\\\midrule
+零和约束（效应编码）&$\sum_i u_1(i)=0$，$\sum_i u_{12}(i,j)=0$&所有格子 $\ln F_{ij}$ 的总算术均数&$\ln\OR=4u_{12}(1,1)$，即交互项取 4 倍再指数才是 OR\\\addlinespace
+参照水平约束（哑变量编码）&参照水平的主效应与交互项均设为 $0$&参照格 $(0,0)$ 的对数期望频数 $\ln F_{00}$&$\ln\OR=\lambda_{11}^{12}$，交互项直接取指数 $\exp(\lambda_{11}^{12})$ 即为条件 OR\\\bottomrule\end{tabularx}}
+在多项抽样下总数 $n$ 固定，$u$ 由 $\sum F_{ij}=n$ 决定，固定总数的四格表只有3个自由的概率参数（如 $p_{11},p_{12},p_{21}$），分别对应 $u_1$、$u_2$、$u_{12}$。
 \subsection{三维列联表的对数线性模型}
 \sourcepages{7}{20-24}
 设三维列联表有 $r\times c\times l$ 个格子，记格子 $(i,j,k)$ 的期望频数为 $F_{ijk}$（$i=1,\ldots,r$；$j=1,\ldots,c$；$k=1,\ldots,l$）。
@@ -219,6 +211,14 @@ P(1=i,2=j\mid3=k)=\frac{A_{ik}B_{jk}}{\sum_{i'}A_{i'k}\sum_{j'}B_{j'k}}
 \begin{scope}[xshift=4.5cm]\draw[dashed] (0,0) ellipse (1.5 and 1);\node at (0,.5) {1};\node (a) at (-.7,-.3) {2};\node (b) at (.7,-.3) {3};\draw[PlotPrimary,line width=.65pt,{Stealth}-{Stealth}] (a)--(b);\node at (0,-1.35) {部分独立};\end{scope}
 \begin{scope}[xshift=9cm]\draw[dashed] (0,0) ellipse (1.5 and 1);\node at (0,.5) {1};\node at (-.7,-.3) {2};\node at (.7,-.3) {3};\node at (0,-1.35) {相互独立};\end{scope}
 \end{tikzpicture}}
+为了把“模型公式”与“独立性语义、自由度及合并规则”瞬间对应起来，下面将三维 $I\times J\times K$ 列联表的五类层次模型汇总成一张速查总表：
+\ctable{三维 $I\times J\times K$ 列联表五类层次模型速查总表}{\footnotesize\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.7cm}X}\toprule
+模型类别&生成类（最高阶项）&统计独立性含义&剩余自由度（$\mathrm{df}$）&可否合并第三变量？\\\midrule
+饱和模型&$(123)$&存在三因素交互，各层条件 OR 不同&$0$&不可合并，须分层报告\\\addlinespace
+两两关联（同质关联）&$(12,13,23)$&任意两变量均可有关联，且条件 OR 在第三变量各层相等&$(I-1)(J-1)(K-1)$&一般不可直接合并（可能出现辛普森悖论）\\\addlinespace
+条件独立&如 $(13,23)$&给定变量 3 时，变量 1 与 2 条件独立（$1\perp 2\mid 3$）&$K(I-1)(J-1)$&不可合并变量 3 看 $1\times2$；可合并变量 1 看 $2\times3$ 或合并变量 2 看 $1\times3$\\\addlinespace
+部分独立&如 $(1,23)$&变量 1 与联合变量 $(2,3)$ 独立（$1\perp (2,3)$）&$(I-1)(JK-1)$&变量 1 可直接删除合并，不改变 $2\times3$ 关联\\\addlinespace
+完全独立&$(1,2,3)$&三个变量两两相互独立&$IJK-I-J-K+2$&任意变量均可合并，关联均为零\\\bottomrule\end{tabularx}}
 \sourcepages{7}{29-31}
 \ctable{表2、表3\quad 对宫颈癌数据拟合所有层次模型的结果}{\begin{tabular}{llrrrrr}\toprule 模型&包含效应&df&LR卡方&$P$&Pearson卡方&$P$\\\midrule
 完全独立&$u_1,u_2,u_3$&12&81.95&$<0.001$&91.31&$<0.001$\\
@@ -238,7 +238,7 @@ P(1=i,2=j\mid3=k)=\frac{A_{ik}B_{jk}}{\sum_{i'}A_{i'k}\sum_{j'}B_{j'k}}
 \item 模型 $u_1,u_2,u_3$：该模型仅包含 $u_1,u_2,u_3$。
 \end{itemize}
 \begin{annotation}
-LR卡方是候选模型相对饱和模型的偏差 $G^2$。饱和模型的独立参数个数等于格子数，所以自由度为0。$G^2$ 小、$P>0.05$ 只说明未发现模型与资料有显著偏离，并不证明模型正确。本例只有两两关联模型的 $P>0.05$（$G^2=3.22$，$\mathrm{df}=4$，$P=0.52$），删去任何一个两因素交互项后拟合都明显变差（如删去 $u_{12}$ 后 $G^2$ 增至17.62，$\Delta G^2=14.40$，$\Delta\mathrm{df}=2$），因此选择两两关联模型：肤色、家庭收入、分娩次数两两之间都有关联，且每一对的关联强度不随第三个变量的水平改变。（以上LR和Pearson统计量已用R复算，与表一致。）
+LR卡方是候选模型相对饱和模型的偏差 $G^2$。饱和模型的独立参数个数等于格子数，所以自由度为0。$G^2$ 小、$P>0.05$ 只说明未发现模型与资料有显著偏离，并不证明模型正确。本例只有两两关联模型的 $P>0.05$（$G^2=3.22$，$\mathrm{df}=4$，$P=0.52$），删去任何一个两因素交互项后拟合都明显变差（如删去 $u_{12}$ 后 $G^2$ 增至17.62，$\Delta G^2=14.40$，$\Delta\mathrm{df}=2$），因此选择两两关联模型：肤色、家庭收入、分娩次数两两之间都有关联，且每一对的关联强度不随第三个变量的水平改变。（以上LR和Pearson统计量均已按表1原始频数核算无误。）
 \end{annotation}
 \[
 \text{自由度}=\text{总格子数}-\text{估计值个数}.
@@ -256,27 +256,15 @@ LR卡方是候选模型相对饱和模型的偏差 $G^2$。饱和模型的独立
 $i=1,2$；$j=1,\ldots,3$；$k=1,\ldots,3$ $\Rightarrow$ $I=2,J=3,K=3$；总格子数为18。
 \begin{annotation}$i$：肤色；$j$：家庭收入；$k$：分娩次数（与表2、表3中变量1、2、3的编号一致）。\end{annotation}
 饱和模型的独立参数个数恰好等于列联表的格子数（因此自由度为0、卡方为0）；独立参数个数少于格子数的模型称为不饱和模型或退化模型（reduced model）。
-上表结果可用Poisson GLM复算，\texttt{drop1()}给出由两两关联模型中逐一删除交互项的$\Delta G^2$检验：
-\par\noindent
-\begin{coursecode}{R}
-cc <- expand.grid(分娩=c("少","中","多"), 收入=c("低","中","高"), 肤色=c("白人","有色"))
-cc$n <- c(67,143,43, 36,78,16, 3,9,12, 77,94,25, 87,70,18, 14,8,14)
-m0 <- glm(n~肤色+收入+分娩, poisson, cc)          # 完全独立
-m2 <- glm(n~(肤色+收入+分娩)^2, poisson, cc)      # 两两关联
-c(deviance(m0), df.residual(m0)); c(deviance(m2), df.residual(m2))
-drop1(m2, test="LRT")
-\end{coursecode}
-\begin{routput}
-[1] 81.9585 12.0000
-[1] 3.218893 4.000000
 
-          Df Deviance    AIC    LRT  Pr(>Chi)    
-<none>          3.219 124.97                     
-肤色:收入  2   17.620 135.37 14.401 0.0007463 ***
-肤色:分娩  2   29.670 147.42 26.451 1.804e-06 ***
-收入:分娩  4   37.237 150.99 34.018 7.389e-07 ***
-\end{routput}
-删除任一交互项后偏差均显著增大，三对变量之间的关联均不能省略。模型的剩余偏差（3.22）即表中的LR卡方。采用glm拟合可同时得到参数估计、标准误与残差。
+从两两关联模型（基准偏差 $G^2=3.219$，$\mathrm{df}=4$，$\mathrm{AIC}=124.97$）出发，逐一删除三个两因素交互项作嵌套模型的似然比检验，结果汇总如下：
+\ctable{宫颈癌资料从两两关联模型逐一删去交互项的似然比检验}{\begin{tabular}{lrrrrr}\toprule
+删去的交互项&$\Delta\mathrm{df}$&删去后剩余偏差 $G^2$&$\mathrm{AIC}$&似然比 $\Delta G^2$&$P$值\\\midrule
+不删（两两关联基准模型）&---&3.219&124.97&---&---\\
+删去 肤色$\times$收入（$u_{12}$）&2&17.620&135.37&14.401&0.0007\\
+删去 肤色$\times$分娩（$u_{13}$）&2&29.670&147.42&26.451&$<0.0001$\\
+删去 收入$\times$分娩（$u_{23}$）&4&37.237&150.99&34.018&$<0.0001$\\\bottomrule\end{tabular}}
+无论删去哪一个交互项，模型偏差均显著跃升（所有 $P<0.001$）、AIC 大幅上升，说明三对变量之间的关联均不能省略。采用 Poisson 对数线性模型拟合还可同步获得各效应的参数估计、标准误及格子残差。
 
 \subsection{参数估计方法}
 \sourcepages{7}{32-33}
@@ -297,7 +285,7 @@ $u_{23}$&低收入$\times$分娩中等&0.217&0.165&1.315&0.189\\
 $u_{23}$&高收入$\times$分娩中等&$-0.149$&0.368&$-0.404$&0.686\\
 $u_{23}$&低收入$\times$分娩多&0.440&0.246&1.788&0.074\\
 $u_{23}$&高收入$\times$分娩多&1.747&0.371&4.703&$<0.001$\\\bottomrule\end{tabular}}
-\revnote{用R复算（\texttt{glm(n \textasciitilde{} (肤色+收入+分娩)\^{}2, family=poisson)}，收入以中收入为参照）后，估计值、标准误与原表一致，但原表有三处需更正：(1) 有色$\times$低收入、有色$\times$高收入两行的 $P$ 值互换了（$Z=-3.32$ 对应 $P=0.001$，$Z=0.67$ 对应 $P=0.503$）；(2) 原表标为“$u_2(2)u_3(3)$”的 $-0.149$ 实为高收入$\times$分娩中等，标为“$u_2(3)u_3(2)$”的0.44实为低收入$\times$分娩多；(3) 这里采用参照水平约束（参照水平的参数取0），$u=3.660$ 是参照格（白人、中收入、分娩少）的对数期望频数，不是零和约束下 $\ln F$ 的总均值。交互项的指数是条件OR，例如 $\exp(-0.777)=0.46$：在同一收入层内，有色人种“分娩中等对分娩少”的优势是白人的0.46倍。}
+\revnote{按参照水平约束（以白人、中收入、分娩少为参照水平）重新核算后，估计值、标准误与原表一致，但原表有三处需更正：(1) 有色$\times$低收入、有色$\times$高收入两行的 $P$ 值互换了（$Z=-3.32$ 对应 $P=0.001$，$Z=0.67$ 对应 $P=0.503$）；(2) 原表标为“$u_2(2)u_3(3)$”的 $-0.149$ 实为高收入$\times$分娩中等，标为“$u_2(3)u_3(2)$”的0.44实为低收入$\times$分娩多；(3) 这里采用参照水平约束（参照水平的参数取0），$u=3.660$ 是参照格（白人、中收入、分娩少）的对数期望频数，不是零和约束下 $\ln F$ 的总均值。交互项直接取指数即条件OR，例如 $\exp(-0.777)=0.46$：在同一收入层内，有色人种“分娩中等对分娩少”的优势是白人的0.46倍。}
 \subsection{拟合优度检验}
 \sourcepages{7}{34-35}
 \[
@@ -325,7 +313,7 @@ R_{\mathrm{adj}}=\frac{O_{ijk}-E_{ijk}}{\sqrt{E_{ijk}(1-h_{ijk})}}\qquad(\text{�
 \]
 Pearson残差的平方和就是Pearson $X^2$。由于 $E_{ijk}$ 是从同一资料估计的，$O-E$ 的方差小于 $E$，Pearson残差的方差小于1，并不服从 $N(0,1)$；除以 $\sqrt{1-h_{ijk}}$（$h_{ijk}$ 为该格的杠杆值）得到的调整（标准化）残差在模型成立时才近似服从 $N(0,1)$。如果存在调整残差超出 $(-2,2)$ 的格子，提示该格拟合不好，应进一步检查。
 \begin{annotation}$\pm2$ 是筛查界限：格子很多时，即使模型正确，也约有5\%的格子会超出 $\pm2$，不能因个别格子超出就否定模型；反过来，残差都在 $\pm2$ 以内也不等于模型正确。残差的意义在于指出偏离出现在哪些格子、方向如何。\end{annotation}
-下面两表是\emph{完全独立模型} $(u_1,u_2,u_3)$ 的期望频数和Pearson残差（已用R复算；本例两种肤色的合计都是407，故该模型下两种肤色的期望频数相同）。
+下面两表是\emph{完全独立模型} $(u_1,u_2,u_3)$ 的期望频数和Pearson残差（已按表1原始频数核算；本例两种肤色的合计都是407，故该模型下两种肤色的期望频数相同）。
 \ctable{期望频数（完全独立模型）}{\begin{tabular}{llrrr}\toprule 肤色&家庭收入&少（0--1次）&中等（2--3次）&多（4次及以上）\\\midrule
 白人&低收入&78.34&110.87&35.3\\
 &中收入&53.21&75.31&23.98\\
@@ -402,7 +390,7 @@ $\ge35$&是&是&35&20\\
 \item 对数线性模型和Logistic回归分析方法在解决此问题上有何异同？
 \end{enumerate}
 4维列联表（年龄 $W$ 3个水平、吸烟 $X$、避孕药 $Y$、新生儿情况 $Z$ 各2个水平），共 $3\times2\times2\times2=24$ 个格子，饱和模型有24个独立参数，任何模型的自由度都不超过 $24-1=23$。
-\ctable{对数线性模型的拟合结果表（R复算）}{\footnotesize\begin{tabularx}{\textwidth}{Xrrrrrr}\toprule 模型（列出最高阶项）&df&LR卡方 $G^2$&$P$&Pearson卡方&$P$&对应的Logistic模型\\\midrule
+\ctable{对数线性模型的拟合结果表（按表5资料核算）}{\footnotesize\begin{tabularx}{\textwidth}{Xrrrrrr}\toprule 模型（列出最高阶项）&df&LR卡方 $G^2$&$P$&Pearson卡方&$P$&对应的Logistic模型\\\midrule
 $W,X,Y,Z$（完全独立）&18&107.05&$<0.001$&110.51&$<0.001$&---\\\addlinespace
 $WXY,Z$&11&36.91&$<0.001$&39.91&$<0.001$&只含截距\\\addlinespace
 $WXY,XZ$&10&31.49&$<0.001$&33.70&$<0.001$&$X$\\\addlinespace
@@ -419,7 +407,7 @@ $WXYZ$（饱和模型）&0&0&---&0&---&$W\times X\times Y$\\\bottomrule\end{tabu
 
 自变量：年龄（$W$），有序分类，$W=1$（$\le29$岁）、$W=2$（30--34岁）、$W=3$（$\ge35$岁）。设置为哑变量：以 $W=1$ 为参照组，生成 $W2,W3$ 两个哑变量。吸烟（$X$）：二分类，$X=0$（否）、$X=1$（是）；避孕药（$Y$）：二分类，$Y=0$（否）、$Y=1$（是）。
 \sourcepages{7}{56-59}
-\ctable{Logistic回归参数估计（分组二项资料，R复算）}{\begin{tabular}{lrrrrl}\toprule 变量&回归系数 $\beta$&标准误&$Z$&$P$&结论\\\midrule
+\ctable{Logistic回归参数估计（分组二项资料，按表5核算）}{\begin{tabular}{lrrrrl}\toprule 变量&回归系数 $\beta$&标准误&$Z$&$P$&结论\\\midrule
 (Intercept)&$-1.791$&0.066&$-27.04$&$<0.001$&参照组的基线对数优势\\
 W2（30--34岁）&0.095&0.080&1.19&0.235&无统计学意义\\
 W3（$\ge35$岁）&0.489&0.119&4.12&$<0.001$&有统计学意义\\
@@ -430,7 +418,7 @@ W3（$\ge35$岁）&1.631&1.293--2.058&吸烟、服药情况相同时，$\ge35$�
 X1（吸烟）&1.254&1.061--1.483&年龄、服药情况相同时，吸烟者新生儿异常的优势是不吸烟者的1.25倍\\\addlinespace
 Y1（服药）&1.262&1.093--1.457&年龄、吸烟情况相同时，服药者新生儿异常的优势是不服药者的1.26倍\\\addlinespace\bottomrule\end{tabularx}}
 新生儿异常的比例为 $929/5251=17.7\%$，不算罕见，OR不能直接读作“风险增加的百分比”，上表的“增加63\%”指优势而非概率。
-\ctable{包含交互项的Logistic回归结果（R复算）}{\footnotesize\begin{tabularx}{\textwidth}{p{3.5cm}lrX}\toprule 变量&OR值（95\%CI）&$P$&结论\\\midrule
+\ctable{包含交互项的Logistic回归结果（按表5核算）}{\footnotesize\begin{tabularx}{\textwidth}{p{3.5cm}lrX}\toprule 变量&OR值（95\%CI）&$P$&结论\\\midrule
 W2（30--34岁）&1.04 (0.82--1.31)&0.770&主效应的含义变为“不服药者中”的年龄效应\\\addlinespace
 W3（$\ge35$岁）&1.47 (1.01--2.12)&0.043&同上\\\addlinespace
 X1（吸烟）&1.21 (0.96--1.53)&0.113&“不服药者中”吸烟的OR\\\addlinespace
@@ -465,7 +453,7 @@ W3:Y1（$\ge35$岁$\times$服药）&1.20 (0.74--1.93)&0.459&同上\\\addlinespac
 两种方法结合使用，先用对数线性模型探索变量间的关联与交互，再用Logistic回归模型分析自变量对因变量的作用大小，将对数线性模型分析中发现的重要的交互作用项纳入模型，深入量化风险。
 \section*{小结}
 \sourcepages{7}{61-62}
-对数线性模型：高维列联表资料、变量间的关系；饱和模型、层次模型；分析步骤：模型构建、参数估计、假设检验、拟合优度、残差分析、模型选择、结果解释、注意事项。
+本章面向高维列联表，建立了对称分析多个分类变量关联结构的\textbf{对数线性模型}框架。在独立 Poisson、多项与乘积多项三种抽样下，只要模型包含被固定的边际项，均可统一按 Poisson 似然估计期望频数的对数分解；遵循层次原则，从饱和模型出发逐级删减高阶交互项，可把“同质关联、条件独立、部分独立、完全独立”与具体模型方程一一对应，并用偏差 $G^2$、嵌套 $\Delta G^2$ 和调整残差筛选最简约的适用模型。本章同时阐明了两个核心概念：一是\textbf{OR 可折叠性}（在无三阶交互的前提下，第三变量与另两变量之一条件独立时合并才是安全的，否则可能引发辛普森悖论）；二是\textbf{对数线性模型与 Logistic 回归的等价桥梁}（当存在明确二分类结局且解释变量边际取饱和时，二者给出完全相同的效应估计）。
 \section{课后作业}
 \sourcepages{7}{63-64}
 现有一批关于孕妇和新生儿的资料，包含四个变量：吸烟与否、怀孕前是否服用某种避孕药、新生儿情况正常与否、孕妇年龄。数据见表5。请分析这四个变量之间的关系，并探讨新生儿异常的危险因素。
@@ -473,63 +461,20 @@ W3:Y1（$\ge35$岁$\times$服药）&1.20 (0.74--1.93)&0.459&同上\\\addlinespac
 \par\Needspace{8\baselineskip}\noindent\textbf{补充练习（推导与诊断题）}
 \question{对 $2\times2\times K$ 表（$X$、$Y$ 二分类，$Z$ 有 $K$ 层），(1) 用对数线性模型如何检验“给定 $Z$ 时 $X$ 与 $Y$ 条件独立”？自由度是多少？(2) 若该检验 $P=0.40$，而把 $Z$ 合并后的 $X\times Y$ 表 $\chi^2$ 检验 $P<0.001$，如何解释？}
 \answer{(1) 比较模型 $(XZ,YZ)$ 与 $(XY,XZ,YZ)$，或直接看 $(XZ,YZ)$ 相对饱和模型的 $G^2$。$(XZ,YZ)$ 的自由度为 $4K-(1+1+1+(K-1)+(K-1)+(K-1))=K$，即每层一个条件对数OR为0的约束；它等价于Cochran--Mantel--Haenszel型的条件独立检验。(2) 分层后 $X$、$Y$ 无关，合并后却有关，说明 $Z$ 与 $X$、$Y$ 都有关联（$u_{XZ}\ne0$、$u_{YZ}\ne0$），合并时产生了虚假的边际关联（辛普森悖论）。此时不能合并 $Z$；结论应是“控制 $Z$ 后未见 $X$ 与 $Y$ 有关联”，但 $P=0.40$ 也不能证明条件独立。}
-\section{附录：对数线性模型的软件实现}
-\sourcepages{7}{65-67}
-\Needspace{13\baselineskip}
-\subsection{R语言实现}
-\par\noindent
-\begin{coursecode}{R}
-library(MASS)                                    #loglm在MASS包中
-model <- loglm(Counts ~ A + B + C, data=data) #无交互项
-model <- loglm(Counts ~ A + B + C + A*C + B*C, data=data) #1,3和2,3交互
-model <- loglm(Counts ~ (A + B + C)^2, data=data) #两两交互
-model <- loglm(Counts ~ A * B * C, data=data) #三项交互
-mod1=loglin(data=mydata, margin=list(1,2,3)) #无交互项
-mod2=loglin(data=mydata, margin=list(c(1,3),c(2,3))) #1,3和2,3交互
-mod3=loglin(data=mydata, margin=list(c(1,2),c(1,3),c(2,3))) #两两交互
-mod4=loglin(data=mydata, margin=list(c(1,2,3))) #三项交互
-1 - pchisq(mod1$lrt, mod1$df)
-\end{coursecode}
-\par
-根据似然比检验 $\chi^2$（lrt）和自由度（df）输出与饱和模型差异性检验的 $P$ 值。也可用Poisson GLM拟合，得到参数估计、标准误和残差：\texttt{glm(Counts \textasciitilde{} (A+B+C)\^{}2, family=poisson, data=data)}，以 \texttt{anova(m1, m2, test="Chisq")} 比较嵌套模型；以宫颈癌资料验证，两两关联模型 $G^2=3.22$，$\mathrm{df}=4$。
-\subsection{SPSS软件实现}
-\sourcepages{7}{68-69}
-Analyze $\to$ Loglinear $\to$ Model Selection。Options：Display for Saturated Model，Parameter estimates、Association table；Display：Frequencies、Residuals；Model Criteria：Maximum iterations 20、Convergence Default、Delta .5。
-
-Analyze $\to$ Loglinear $\to$ General。Specify Model：Custom。Build Term(s)：Interaction、Main effects、All 2-way、All 3-way、All 4-way、All 5-way。
-\Needspace{9\baselineskip}
-\subsection{SAS实现}
-\sourcepages{7}{70}
-\par\noindent
-\begin{coursecode}{SAS}
-proc catmod;
-  weight wt;               /* 频数变量 */
-  model r1*r2=_response_;
-  loglin r1|r2;            /* 饱和模型；若为独立模型，则 loglin r1 r2; */
-run;
-\end{coursecode}
-\par
-\subsection{Stata实现}
-\sourcepages{7}{71}
-Stata中没有官方内置的loglinear模型函数，一般借用Poisson模型来实现，具体方法详见参考资料：\url{http://repec.org/usug2015/buis_loglinear_uksug15.pdf}。
-\par\noindent
-\begin{coursecode}{Stata}
-poisson _freq i.变量1 i.变量2, irr nolog      // 独立模型
-poisson _freq i.变量1##i.变量2, irr nolog     // 变量1和变量2的交互项
-\end{coursecode}
-\par
 
 \begin{fuxi}[复习题]
 \begin{enumerate}
-\item 三维列联表的模型含$u_{12}$、$u_{13}$，不含$u_{23}$和$u_{123}$，写出三个变量之间的关系。\\
-\textit{答：给定变量1时，变量2与变量3条件独立。}
+\item 三维列联表的模型含 $u_{12}$、$u_{13}$，不含 $u_{23}$ 和 $u_{123}$，写出三个变量之间的关系。\\
+\textit{答：给定变量1时，变量2与变量3条件独立（$2\perp 3\mid 1$）。}
 \item 写出层次模型原则。\\
 \textit{答：模型含某个高阶交互项时，必须包含它所涉及变量的全部低阶项。}
-\item $2\times3\times3$列联表拟合完全独立模型，计算剩余自由度。\\
-\textit{答：格子数18减去参数个数$1+1+2+2=6$，为12。}
-\item 解释偏差$G^2=3.22$、$\mathrm{df}=4$、$P=0.52$的含义。\\
-\textit{答：未发现该模型与资料有显著偏离，但不能据此证明模型正确；模型选择还应结合嵌套模型的$\Delta G^2$与简约原则。}
-\item 写出可将三维表合并为二维表以分析两个变量关系的条件。\\
-\textit{答：被合并的变量与这两个变量中至少一个条件独立（如模型中无$u_{13}$或无$u_{23}$）时，合并不改变二者之间的关联。}
+\item $2\times3\times3$ 列联表拟合完全独立模型，计算剩余自由度。\\
+\textit{答：格子数18减去参数个数 $1+1+2+2=6$，为12。}
+\item 解释偏差 $G^2=3.22$、$\mathrm{df}=4$、$P=0.52$ 的含义。\\
+\textit{答：未发现该模型与资料有显著偏离，但不能据此证明模型正确；模型选择还应结合嵌套模型的 $\Delta G^2$、调整残差与简约原则。}
+\item 写出可将三维表合并为二维表以分析两个变量关系的充分条件。\\
+\textit{答：在无三阶交互（$u_{123}=0$）的前提下，被合并的变量与这两个变量中至少一个条件独立（如模型中无 $u_{13}$ 或无 $u_{23}$）时，合并不改变二者之间的条件OR。}
+\item 说明在何种条件下对数线性模型与二分类Logistic回归给出完全相同的效应估计。\\
+\textit{答：列联表中存在明确二分类结局 $Z$，且对数线性模型对全部解释变量的边际取饱和（包含解释变量的最高阶交互项）时，含 $Z$ 项的系数估计、标准误及偏差与 Logistic 回归完全一致。}
 \end{enumerate}
 \end{fuxi}

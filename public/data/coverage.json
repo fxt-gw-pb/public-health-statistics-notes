@@ -110,8 +110,8 @@
   "glm-lec1": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 38422,
-    "webChars": 18006
+    "sourceChars": 42123,
+    "webChars": 22985
   },
   "glm-ex1": {
     "sourceQuestions": 29,
@@ -122,14 +122,14 @@
   "glm-lec2": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 30668,
-    "webChars": 17416
+    "sourceChars": 33085,
+    "webChars": 13681
   },
   "glm-lec3": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 29439,
-    "webChars": 9169
+    "sourceChars": 26972,
+    "webChars": 20693
   },
   "glm-ex2": {
     "sourceQuestions": 50,
@@ -140,14 +140,14 @@
   "glm-lec4": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 32447,
-    "webChars": 12564
+    "sourceChars": 34239,
+    "webChars": 12933
   },
   "glm-lec5": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 77401,
-    "webChars": 14143
+    "sourceChars": 78602,
+    "webChars": 12963
   },
   "glm-ex3": {
     "sourceQuestions": 50,
@@ -158,14 +158,14 @@
   "glm-lec6": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 33492,
-    "webChars": 16323
+    "sourceChars": 33328,
+    "webChars": 22055
   },
   "glm-lec7": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 90892,
-    "webChars": 19021
+    "sourceChars": 87962,
+    "webChars": 10871
   },
   "glm-ex4": {
     "sourceQuestions": 44,
@@ -176,8 +176,8 @@
   "glm-lec8": {
     "sourceQuestions": 0,
     "webQuestions": 0,
-    "sourceChars": 17013,
-    "webChars": 14918
+    "sourceChars": 18774,
+    "webChars": 16564
   },
   "glm-sup8": {
     "sourceQuestions": 10,

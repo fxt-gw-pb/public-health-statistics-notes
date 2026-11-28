@@ -1,12 +1,10 @@
 \chapter{生存分析（一）}
 \sourcepages{5}{1-2}
-\subsection*{主要内容}
-生存分析的基本概念；生存率的估计方法（统计描述）；生存曲线比较的方法（统计推断：单因素分析）；Cox回归分析（多因素分析）；生存分析方法的正确应用。
-如果每个研究对象都能一路随访到终点事件发生，生存时间不过是一个普通的正偏态连续变量，算均数、做秩和检验或回归都可以。生存资料真正棘手的地方在于\textbf{删失}：研究结束时仍然活着、中途失访或死于其他原因的人，我们只知道他的真实生存时间“至少长于观察到的时间”，却不知道确切终点。这批人既不能直接剔除（剔除后只剩死得早的，会严重低估生存率），也不能当成已经死亡，更不能当作永远不会死亡。
+前面两章的 Logistic 回归只关心终点事件“发生与否”，而不区分事件是在第 1 个月还是第 5 年发生。然而在肿瘤随访、心血管队列和疫苗保护持久性研究中，“活了多久”与“是否死亡”同样重要。如果每个研究对象都能一路随访到终点事件发生，生存时间不过是一个正偏态的连续变量，直接算中位数或做秩和检验即可。生存资料真正棘手的地方在于\textbf{删失}：研究结束时仍然活着、中途失访或死于其他原因的人，我们只知道他的真实生存时间“至少长于观察到的时间”，却不知道确切终点。这批人既不能直接剔除（剔除后只剩死得早的，会严重低估生存率），也不能当成已经死亡，更不能当作永远不会死亡。
 
-生存分析的全部方法，本质上都是在回答同一个问题：如何在不歪曲事实的前提下，把删失数据提供的“活过了某段时间”这部分宝贵信息用起来。本章先从单因素分析入手：Kaplan--Meier法把删失者在退出前一直留在风险集的分母里，逐点连乘得到生存率；log-rank检验则在每个死亡时刻把风险集列成四格表，比较各组的实际死亡数与期望死亡数。到第5章，Cox回归会把这套风险集思路推广到多因素情形。
+生存分析的全部方法，本质上都是在回答同一个问题：如何在不歪曲事实的前提下，把删失数据提供的“至少活过了某段时间”这部分宝贵信息充分利用起来。本章先从单因素分析入手：Kaplan--Meier 法和寿命表法把删失者在退出前一直留在风险集的分母里，逐段连乘得到生存率；log-rank 检验与 Breslow 检验则在每个死亡时刻把风险集列成列联表，比较各组的实际死亡数与期望死亡数。到第 5 章，Cox 回归会把这套风险集思路推广到多因素情形。
 
-学习本章时，务必把三对极易混淆的概念钉牢：\textbf{生存概率与生存率}（单时段条件概率 vs 跨时段累积概率）、\textbf{风险函数与死亡概率}（瞬时速率 vs 区间概率）、\textbf{累积风险与累积发生概率}（$H(t)$ 可大于1，而 $F(t)=1-e^{-H(t)}\in[0,1]$）。
+学习本章时，务必把三对极易混淆的概念钉牢：\textbf{生存概率与生存率}（单时段条件概率 vs 跨时段累积概率）、\textbf{风险函数与死亡概率}（瞬时速率 vs 区间概率）、\textbf{累积风险与累积发生概率}（$H(t)$ 可大于 1，而 $F(t)=1-e^{-H(t)}\in[0,1]$）。
 \section{生存分析的基本概念}
 \sourcepages{5}{3-5}
 \subsection{生存分析}
@@ -69,6 +67,13 @@ L_i\propto f(\tilde t_i)^{\delta_i}\,S(\tilde t_i)^{1-\delta_i}=h(\tilde t_i)^{\
 \]
 \dpart{解释}完全数据贡献“恰在 $\tilde t$ 发生事件”的密度，删失数据贡献“活过 $\tilde t$”的概率，删失者的信息并未丢弃。若删失与预后有关（如病情恶化者更易失访），独立删失不成立，KM会高估生存率。“死于其他原因”按删失处理时，若关心的是该病的实际累积发生概率，需改用竞争风险方法（第5章）。
 \end{derivation}
+除了最常见的右删失，实际随访研究还会遇到其他形式的不完全观察，下表将其与容易混淆的“左截断”一并辨析：
+\ctable{常见删失类型与左截断（延迟入组）的辨析}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.6cm}X}\toprule
+类型&已知时间信息&典型医学场景&统计处理要点\\\midrule
+右删失&真实时间 $T>C$&随访结束仍存活、中途失访、死于他因&最常见；KM与Cox回归的标准输入（独立删失假设）\\\addlinespace
+左删失&真实时间 $T<L$&入组首次检测时指标已达标或已感染，不知确切发生时间&似然贡献为 $F(L)=1-S(L)$，常规KM不直接适用\\\addlinespace
+区间删失&$L<T\le R$&定期体检（如每年复查一次），只知复发落在两次检查之间&似然贡献为 $S(L)-S(R)$，需区间删失专门方法\\\addlinespace
+左截断（延迟入组）&仅观察到 $T>a_i$ 者&以确诊为起点，但患者确诊后过了一段时间 $a_i$ 才被纳入队列&本质是抽样条件而非删失；个体仅在 $t>a_i$ 计入风险集，否则产生不朽时间偏倚\\\bottomrule\end{tabularx}}
 \cfigure{图1\quad 随访时间示意图（9名观察对象）}{\begin{tikzpicture}[x=.42cm,y=.38cm,font=\footnotesize]
 \draw[course observation] (0,0)--(10.4,0);
 \draw[course observation] (7.00,9)--(9.70,9);
@@ -229,6 +234,13 @@ h(t)=\frac{f(t)}{S(t)},\qquad S(t)=e^{-H(t)},\qquad F(t)=1-e^{-H(t)},\qquad H(t)
 \begin{annotation}
 $\widehat F(t)=1-\widehat S(t)$ 是 $t$ 之前发生事件的累积概率。它与 $h(t)$ 的关系是 $F(t)=1-\exp\{-\int_0^th(u)\,du\}$，而累积风险函数是 $H(t)=\int_0^th(u)\,du=-\ln S(t)$。有的说法把 $F$ 称为“累积的风险函数”，应更正为“累积发生概率（分布函数）”。
 \end{annotation}
+为便于随时查对，将生存分析最核心的四个函数及其换算关系汇总如下：
+\ctable{生存分析四大核心函数速查表}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.9cm}X}\toprule
+函数名称&定义式&取值与量纲&与其他函数的换算&易混点提示\\\midrule
+生存函数 $S(t)$&$P(T>t)$&$[0,1]$，无量纲概率&$S(t)=1-F(t)=e^{-H(t)}$&从起点活过 $t$ 的累积概率，非单时段生存概率 $p_j$\\\addlinespace
+累积发生概率 $F(t)$&$P(T\le t)$&$[0,1]$，无量纲概率&$F(t)=1-S(t)=1-e^{-H(t)}$&即分布函数；不是累积风险 $H(t)$，仅 $H$ 极小时 $F\approx H$\\\addlinespace
+风险函数 $h(t)$&$\lim\limits_{\Delta t\to0}\frac{P(t\le T<t+\Delta t\mid T\ge t)}{\Delta t}$&$[0,\infty)$，时间的倒数&$h(t)=\dfrac{f(t)}{S(t)}=-\dfrac{d}{dt}\ln S(t)$&瞬时速率而非概率，可以大于 $1$；无删失或含删失均适用\\\addlinespace
+累积风险 $H(t)$&$\displaystyle\int_0^t h(u)\,du$&$[0,\infty)$，无量纲（非概率）&$H(t)=-\ln S(t)$&可大于 $1$；单调不减，常用于 Cox 模型比例风险诊断\\\bottomrule\end{tabularx}}
 \section{生存率的估算方法}
 \sourcepages{5}{24-26}
 根据资料是否记录了每个个体的确切生存时间，非参数估计生存率主要有两种方法：按时间区间汇总的\textbf{寿命表法}（life table method），以及逐个事件时点精确递推的\textbf{乘积极限法}（Kaplan--Meier法）。
@@ -382,38 +394,21 @@ L(q_1,\ldots,q_k)=\prod_{i=1}^k q_i^{d_i}(1-q_i)^{n_i-d_i},
 \addplot[only marks,mark=+,PlotPrimary,mark size=2pt] coordinates {(3,100)(5,100)(6,100)(10,100)(16,92.8571)(30,61.9048)(167,17.6871)};
 \addplot[only marks,mark=+,PlotSecondary,mark size=2pt] coordinates {(7,83.33)(13,64.81)};\draw[densely dashed] (axis cs:0,50)--(axis cs:94,50);\draw[densely dashed] (axis cs:29,50)--(axis cs:29,0);\draw[densely dashed] (axis cs:72,50)--(axis cs:72,0);\end{axis}\end{tikzpicture}}
 从图9可以直观看出，肿瘤 $\ge3.0$\,cm组的生存曲线整体位于下方、下降更快，似乎预后更差；不过样本仅有30例，曲线间的差距究竟反映总体差异还是随机波动，还必须通过下一节的假设检验来判断。
-R中用\texttt{survival}包完成KM估计，\texttt{Surv(time,status)}将时间与结局合成为生存对象：
-\par\noindent
-\begin{coursecode}{R}
-library(survival)
-t1 <- c(3,5,6,10,15,16,20,21,24,29,30,52,72,94,136,144,167,177)   # <3cm
-s1 <- c(0,0,0,0, 1,0, 1,1,1,1,0,1,1,1,1,1,0,1)                     # 1=死亡，0=删失
-t2 <- c(1,2,7,10,12,13,24,29,30,32,61,62)                         # >=3cm
-s2 <- c(1,1,0,1,1,0,1,1,1,1,1,1)
-d <- data.frame(time=c(t1,t2), status=c(s1,s2), size=rep(c("<3cm",">=3cm"),c(18,12)))
-km <- survfit(Surv(time,status)~size, data=d)
-km                         # 各组例数、事件数、中位生存期
-summary(km[2])             # >=3cm组的生存率表
-plot(km, lty=1:2, mark.time=TRUE)
-\end{coursecode}
-\begin{routput}
-            n events median 0.95LCL 0.95UCL
-size=<3cm  18     11     72      24      NA
-size=>=3cm 12     10     29      12      NA
 
- time n.risk n.event survival std.err lower 95% CI upper 95% CI
-    1     12       1    0.917  0.0798       0.7729        1.000
-    2     11       1    0.833  0.1076       0.6470        1.000
-   10      9       1    0.741  0.1295       0.5259        1.000
-   12      8       1    0.648  0.1426       0.4211        0.998
-   24      6       1    0.540  0.1544       0.3084        0.946
-   29      5       1    0.432  0.1568       0.2121        0.880
-   30      4       1    0.324  0.1503       0.1306        0.804
-   32      3       1    0.216  0.1335       0.0644        0.725
-   61      2       1    0.108  0.1014       0.0171        0.680
-   62      1       1    0.000     NaN           NA           NA
-\end{routput}
-所得生存率与标准误与表4一致，标准误按Greenwood公式计算。R默认的置信区间在$\log S$尺度上构造，与前述直接法、双对数法均不相同，报告时应注明。两组中位生存期分别为72个月和29个月，其置信上限均为\texttt{NA}，即生存曲线下降幅度不足，上限无法确定。
+用 Kaplan--Meier 法同时估计两组的中位生存期及 95\% 置信区间，汇总结果如下：
+\ctable{例3两组胃癌患者的Kaplan--Meier中位生存期及95\%置信区间}{\begin{tabular}{lrrrrr}\toprule
+分组&观察例数 $n$&死亡事件数&中位生存期（月）&95\%CI下限&95\%CI上限\\\midrule
+肿瘤 $<3.0$\,cm&18&11&72&24&未达到（无法确定）\\
+肿瘤 $\ge3.0$\,cm&12&10&29&12&未达到（无法确定）\\\bottomrule\end{tabular}\par\smallskip\begin{minipage}{.92\linewidth}\footnotesize 注：$\ge3.0$\,cm组各事件时点的生存率与 Greenwood 标准误与表4完全一致；其基于 $\log S$ 变换构造的 95\% 置信区间在 $t=12$、$24$、$29$、$32$ 月时依次为 $(0.421,0.998)$、$(0.308,0.946)$、$(0.212,0.880)$、$(0.064,0.725)$。\end{minipage}}
+读表时有两点值得留意：第一，构造生存率 95\% 置信区间常见三种尺度——直接正态近似（$\widehat S\pm z\SE$，两端可能越出 $[0,1]$）、对数尺度（$\log\widehat S$ 变换，保证上限不超 $1$ 之外仍需截断至 $1$）以及双对数尺度（$\ln(-\ln\widehat S)$ 变换，保证严格落在 $(0,1)$ 内），三者给出的区间边界略有差异，报告结果时应注明所用方法；第二，两组中位生存期的 95\% 置信上限均记为“未达到（无法确定）”，这是因为生存曲线的 95\% 置信上限带在随访终点前仍未降到 $0.50$ 以下，这在小样本随访中非常常见。
+
+至此，生存率估计的两大非参数方法都已齐备，将其核心区别对照如下：
+\ctable{寿命表法与Kaplan--Meier法（乘积极限法）的比较}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{4.6cm}X}\toprule
+比较维度&寿命表法（Life table）&Kaplan--Meier法（乘积极限法）\\\midrule
+适用资料形式&仅知事件或删失落在哪个\textbf{时间区间}的分组资料（如大样本肿瘤登记）&已知每个个体\textbf{确切}死亡或删失时间的个体资料（大小样本均宜）\\\addlinespace
+时间划分方式&人为预先划定等距或不等距时间段（如按年划分）&由数据中实际发生死亡的时点自然划定区间（区间长度趋于 $0$）\\\addlinespace
+删失者的处理&精算法假定删失在区间内均匀退出，分母扣除 $c_i/2$&精确跟踪：删失者在删失前完整计入风险集，删失后退出（同点默认删失在死亡之后）\\\addlinespace
+生存曲线形态&折线或按固定时间段阶梯下降，中位生存期常需线性内插&严格阶梯函数，仅在事件发生时点下降，删失处曲线水平延续并标“$+$”\\\bottomrule\end{tabularx}}
 
 \begin{sikao}[删失数据处理方式的比较]
 以肿瘤$<3$\,cm组为例，将几种简化处理方法与KM估计作比较：
@@ -499,26 +494,15 @@ Log-rank检验：
 \]
 两者都是“加权的 $(O-E)$”，区别只在各事件时点的权重。log-rank检验对每个事件时点等权，在比例风险（两组风险之比恒定）时检验效能最高；Breslow检验以风险人数 $n_i$ 为权，早期（风险人数多时）的差别权重大，当两组差别主要出现在早期、后来消失时效能更高。其权重还受删失分布影响，两组删失模式不同时解释要谨慎。本例Breslow检验 $\chi^2=5.50$，$P=0.019$；log-rank检验 $\chi^2=6.77$，$P=0.009$。
 \begin{annotation}有的资料把两者概括为“Breslow针对短期效应、log-rank针对长期效应”，不准确。log-rank并不偏重后期，它对所有事件时点等权，只是在后期风险人数少时，Breslow给后期的权重相对更小。选择检验方法应在分析前根据预期的效应模式确定，不能两种都做后挑 $P$ 值小的报告。\end{annotation}
-R中用\texttt{survdiff()}作log-rank检验，其结果为方差法的统计量：
-\par\noindent
-\begin{coursecode}{R}
-survdiff(Surv(time,status)~size, data=d)          # log-rank
-survdiff(Surv(time,status)~size, data=d, rho=1)   # Peto-Peto加权
-\end{coursecode}
-\begin{routput}
-            N Observed Expected (O-E)^2/E (O-E)^2/V
-size=<3cm  18       11    15.78      1.45      6.77
-size=>=3cm 12       10     5.22      4.39      6.77
-
- Chisq= 6.8  on 1 degrees of freedom, p= 0.009 
-
-            N Observed Expected (O-E)^2/E (O-E)^2/V
-size=<3cm  18     5.22     8.34      1.17      5.19
-size=>=3cm 12     6.93     3.81      2.56      5.19
-
- Chisq= 5.2  on 1 degrees of freedom, p= 0.02 
-\end{routput}
-输出中\texttt{(O-E)\^{}2/E}两列之和$1.45+4.39=5.84$即近似公式的结果，\texttt{(O-E)\^{}2/V}即方差法的6.77。\texttt{rho=1}按各时刻的KM生存率加权（Peto--Peto法），与Breslow法按风险人数加权的思路相同，均侧重早期差别，但权重不完全相同，故结果（5.19）与Breslow检验的5.50略有差异。
+实际上，log-rank 与 Breslow 都属于“加权 $(O-E)$ 检验族”，只是在不同事件时点赋予的权重 $w_i$ 不同。下表对比几种最常用的权重方案，并列出例3胃癌资料的对应检验结果：
+\ctable{常见生存曲线比较检验的权重方案与例3结果对比}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.9cm}rr}\toprule
+检验方法&时点权重 $w_i$&敏感时段与特点&例3 $\chi^2$（$\mathrm{df}=1$）&$P$值\\\midrule
+log-rank（方差法）&$1$&各事件时点等权，\textbf{比例风险}下检验效能最高&6.77&0.009\\\addlinespace
+log-rank（近似公式）&$1$（以 $T_g$ 替代方差）&偏保守，$\sum(A_g-T_g)^2/T_g=1.45+4.39$&5.84&0.016\\\addlinespace
+Breslow（Gehan--Wilcoxon）&$n_i$（风险人数）&对\textbf{早期}差异最敏感，但权重受删失模式影响&5.50&0.019\\\addlinespace
+Peto--Peto（广义Wilcoxon）&$\widehat S(t_i^-)$（合并KM生存率）&同样侧重\textbf{早期}差异，且对删失模式比Breslow更稳健&5.19&0.023\\\addlinespace
+Tarone--Ware&$\sqrt{n_i}$&介于 log-rank 与 Breslow 之间，兼顾早中期差异&---&---\\\bottomrule\end{tabularx}}
+可以看到，对例3胃癌资料，无论等权（log-rank）还是偏重早期的加权方案（Breslow、Peto--Peto），均拒绝 $H_0$（$P<0.05$），结论高度一致；且因为两组风险差距贯穿整个随访期（近似满足比例风险），等权的 log-rank 方差法给出的统计量最大（$\chi^2=6.77$，$P=0.009$）。
 
 \textbf{当检验结果是拒绝 $H_0$ 时，如何下结论？}
 \begin{enumerate}
@@ -573,7 +557,7 @@ Z=\frac{\widehat S_1(t)-\widehat S_2(t)}{\sqrt{\SE^2[\widehat S_1(t)]+\SE^2[\wid
 \answer{(1) 偏高。KM法要求独立删失：删失者此后的死亡风险应与仍在随访者相同。病情恶化者失访，意味着留在风险集中的人预后较好，各时点的条件死亡概率被低估，生存率被高估。(2) 若失访只与居住地有关、而居住地与预后无关，独立删失近似成立，KM估计无偏，只是删失使样本信息减少、标准误增大。若居住地本身与预后有关，则只有在给定居住地后删失独立，需分层估计或在Cox模型中调整居住地。}
 \section*{小结}
 \sourcepages{5}{58-59}
-生存分析的目的、资料特点、基本概念；生存率的估计方法（寿命表法、Kaplan--Meier）；生存曲线比较的方法（log-rank法）。
+本章建立了单因素生存分析的核心概念与非参数方法。面对右删失资料，一切推断均以\textbf{独立删失}为前提；概念上须严格区分生存概率与累积生存率 $S(t)$、瞬时风险 $h(t)$ 与区间死亡概率 $q_i$、累积风险 $H(t)=-\ln S(t)$ 与累积发生概率 $F(t)=1-S(t)$。估计生存曲线时，分组资料用寿命表法、个体确切时间资料用 Kaplan--Meier 法（并按 Greenwood 公式或变换法构造置信区间）；比较整条生存曲线时，比例风险情形首选等权的 log-rank 方差法，侧重早期差异时可选 Breslow 或 Peto--Peto 加权法，有序多组可进一步做 1 自由度的趋势检验。由于这些方法都属于单因素分析，当需要同时校正多个混杂因素时，便自然过渡到第 5 章的 Cox 比例风险回归模型。
 
 \begin{fuxi}[复习题]
 \begin{enumerate}

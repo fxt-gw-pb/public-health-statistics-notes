@@ -1,9 +1,6 @@
 \chapter{总复习与模型比较}
 \sourcepages{9}{1-2}
-\subsection*{主要内容}
-广义线性模型概述、多重线性回归模型；Logistic回归；生存分析与Cox回归；对数线性模型；Poisson回归、负二项回归。
-
-学完前面七章，很容易觉得方法繁多、公式各异；但如果站高一层看，整门课程其实围绕一条非常简洁的脉络展开——\textbf{根据结局变量的尺度与数据结构，匹配合适的分布、连接函数与似然形式}。本章把全书涉及的模型放在同一张坐标系下横向梳理，便于在真实研究与考试中迅速做出恰当的模型选择。
+学完前面七章，很容易觉得方法繁多、公式各异；但如果站高一层看，整门课程其实围绕一条非常简洁的脉络展开——\textbf{根据结局变量的尺度与数据结构，匹配合适的条件分布、连接函数与似然形式}。本章把全书涉及的多重线性回归、非条件与条件 Logistic 回归、多项与有序累积 Logit 模型、生存分析与 Cox 回归、对数线性模型、Poisson 回归以及负二项回归放在同一张坐标系下横向梳理，并汇总高频易错点与综合题作答框架，便于在真实研究与考试中迅速做出恰当的模型选择。
 \section{广义线性模型概述}
 \sourcepages{9}{3-5}
 GLM是一般线性模型的推广、普遍化（generalized）。Nelder \& Wedderburn于1972年提出。
@@ -218,15 +215,31 @@ $Y$ 服从负二项分布，$\mu$ 为相应的均数。
 Poisson分布的方差=均数=$\mu$。NB2：$Y\mid U\sim\text{Poisson}(\mu U)$，$U\sim\Gamma(1/\alpha,\text{率}=1/\alpha)$，得 $\E(Y\mid\bm x)=\mu$，$\Var(Y\mid\bm x)=\mu+\alpha\mu^2$；$\alpha\to0$ 时退化为Poisson。检验 $\alpha=0$ 的似然比统计量服从 $\tfrac12\chi^2_0+\tfrac12\chi^2_1$。过离散可能来自遗漏协变量、个体异质性或观察不独立，后者需GEE或混合模型。不能为满足等离散而删除零计数。
 
 \begin{sikao}[模型选择的一般步骤]
-针对具体研究问题选择分析模型时，可依次考虑以下几方面：
+针对具体研究问题选择分析模型时，可依次考虑以下五个问题：
 \begin{enumerate}
-\item \textbf{结局变量的类型。}连续变量$\to$线性回归；二分类$\to$logistic回归；无序多分类$\to$多项logit模型；有序分类$\to$累积logit模型；计数（有观察人年）$\to$Poisson或负二项回归；生存时间与删失$\to$KM法、log-rank检验、Cox回归；多个分类变量的关联结构$\to$对数线性模型。
-\item \textbf{观察的独立性。}配对或匹配设计$\to$条件logistic回归；同一个体的重复测量$\to$重复测量方差分析、混合模型或GEE；家庭、社区等聚集资料同样需考虑观察间的相关。
-\item \textbf{研究设计可估计的效应。}病例对照研究只能估计OR，截距无实际意义；队列研究可估计率、RR与HR；横断面研究估计的是与患病率的关联。
-\item \textbf{模型的主要假设。}logistic回归：logit尺度线性、无分离、事件数充足；有序logit模型：比例优势；Cox回归：比例风险、独立删失；Poisson回归：无过离散。
-\item \textbf{效应量的解释。}写明效应指标为OR、RR、HR或IRR，注明“其他因素相同的条件下”及自变量的单位，并给出95\%置信区间。
+\item \textbf{结局变量的类型。}连续定量变量 $\to$ 线性回归；二分类 $\to$ Logistic 回归；无序多分类 $\to$ 多项 logit 模型；有序多分类 $\to$ 累积 logit（比例优势）模型；计数（可带观察人年） $\to$ Poisson 或负二项回归；带删失的生存时间 $\to$ KM 法、log-rank 检验与 Cox 回归；地位平等的多维分类变量关联结构 $\to$ 对数线性模型。
+\item \textbf{观察的独立性。}个体配对或匹配设计 $\to$ 条件 Logistic 回归；同一个体的重复测量 $\to$ 重复测量方差分析、混合效应模型或 GEE；家庭、社区、双生子等聚集资料同样需考虑组内相关。
+\item \textbf{研究设计可估计的效应。}病例对照研究只能估计 OR，截距受抽样比例平移而无绝对风险含义；队列研究与临床试验可估计发病率、RR、IRR 与 HR；横断面研究估计的是患病关联而非纵向发病风险。
+\item \textbf{模型的核心假设。}二分类 Logistic 回归：logit 尺度线性、无分离、事件数充足（每参数 10--20 个事件）；有序 logit 模型：比例优势假设；Cox 回归：比例风险假定、给定协变量独立删失、协变量在起点已知；Poisson 回归：条件等离散（无条件过离散）。
+\item \textbf{效应量的规范表述。}准确指明效应指标（OR、RRR、累积 OR、HR 或 RR/IRR），写清“调整其余协变量后”及自变量单位或参照组，并同时报告点估计与 95\% 置信区间。
 \end{enumerate}
-综合分析题的作答可按以下顺序组织：研究设计、结局类型、模型（写出模型表达式与连接函数）、假设检查、结果解释、局限性。
+综合分析题的作答可按“研究设计 $\to$ 结局与数据结构 $\to$ 模型表达式与连接函数 $\to$ 核心假设与检验 $\to$ 效应解读 $\to$ 局限性”六步组织。
+\end{sikao}
+
+\begin{sikao}[全书十大高频易混概念与避坑清单]
+复习冲刺阶段，可对照以下十条高频易错点逐一自查：
+\begin{enumerate}
+\item \textbf{连接函数作用在 $\mu$ 而非 $Y$：}GLM 变换的是总体条件均值 $\mu=\E(Y\mid\bm x)$，不是原始观测值 $Y$（$Y=0$ 时 $\ln Y$ 无定义）。
+\item \textbf{五大相对效应量不可混称：}二分类 Logistic 报 OR（优势比），多项 logit 报 RRR（类别概率比之比），有序 logit 报累积 OR，Cox 报 HR（瞬时风险比），Poisson/负二项报 RR/IRR（发生率比）；结局常见时 OR 显著偏离 RR，不能把 OR 说成“发病率增加到几倍”。
+\item \textbf{饱和模型 $\ne$ 完整模型：}饱和模型是每个观察单位或协变量组合配一个参数（$\mathrm{df}=0$、$D=0$），而完整模型是纳入全部候选协变量的模型。
+\item \textbf{偏差 $D$ 的 $\chi^2$ 近似条件：}仅适用于协变量组合数 $G$ 固定、各组例数充分的\textbf{分组资料}；含连续自变量的个体 $0/1$ 资料不能用 $D\sim\chi^2_{n-p}$ 作拟合优度检验，应改用 Hosmer--Lemeshow 检验、校准图与 C 统计量。
+\item \textbf{条件 Logistic 的三个铁律：}对子哑变量不可直接放进非条件模型（伴随参数使 $\widehat\beta\to 2\beta$）；暴露一致对子不提供信息；匹配因素主效应不可估计（但交互项可估）。
+\item \textbf{比例优势假设 $\ne$ 相邻类别效应相等：}累积 logit 比较的是在任一切点 $j$ 处“$Y>j$ 对 $Y\le j$”的累积优势；解读系数前务必核对建模方向是 $P(Y>j)$ 还是 $P(Y\le j)$。
+\item \textbf{生存分析三对易混量：}生存概率（单时段条件概率）vs 生存率 $S(t)$（累积概率）；瞬时风险 $h(t)$（速率，可 $>1$）vs 区间死亡概率 $q_i$；累积风险 $H(t)=-\ln S(t)$（可 $>1$）vs 累积发生概率 $F(t)=1-S(t)$（$\in[0,1]$）。存在竞争风险时，$1-\mathrm{KM}$ 会高估实际累积发生率 CIF。
+\item \textbf{时依协变量 vs 时变系数：}前者是协变量取值 $X(t)$ 随时间更新（避免把复发、移植等随访中事件当作基线变量引发\textbf{不朽时间偏倚}）；后者是固定协变量的效应 $\beta(t)$ 随时间漂移（用于检验和处理违背 PH 假定）。
+\item \textbf{对数线性模型的可折叠性与等价性：}在无三阶交互时，第三变量与另两变量之一条件独立是安全合并的充分条件；当存在明确二分类结局且解释变量边际取饱和时，对数线性模型与 Logistic 回归严格等价。
+\item \textbf{计数回归的偏移量与过离散：}偏移项 $\ln t_i$ 的系数固定为 $1$（改变时间单位只改截距）；过离散看的是调整协变量后的\textbf{条件}方差而非总方差；NB2 与 Poisson 的过离散似然比检验因 $\alpha=0$ 在边界上，参照分布为 $\tfrac12\chi^2_0+\tfrac12\chi^2_1$（$P$ 值取常规 $\chi^2_1$ 的一半）；绝不可为满足等离散而删除 $Y=0$ 的观测。
+\end{enumerate}
 \end{sikao}
 \section{模型比较总表}
 \ctable{本课程各模型的比较}{\scriptsize\setlength{\tabcolsep}{2.5pt}\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{1.4cm}X}\toprule

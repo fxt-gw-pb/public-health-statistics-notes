@@ -1,18 +1,16 @@
 \chapter{Logistic回归模型（二）}
 \sourcepages{4}{1-3}
-\subsection*{主要内容}
-Logistic回归的基本概念、非条件Logistic回归；配比设计资料的条件Logistic回归分析；多分类结局资料的Logistic回归分析；有序分类结局资料的Logistic回归分析；Logistic回归模型的正确应用及软件实现。
-第2章讨论的是二分类结局。实际研究里结局往往不止两类，此时选模型的第一道分水岭，就是判断类别之间是否存在天然的高低顺序：
+第2章系统讨论了二分类结局的非条件与条件 Logistic 回归。但在实际医学与公共卫生研究中，结局变量往往不止两类——比如肿瘤的多种组织学分型、居民选择的不同就医方式，或者临床疗效的“无效、好转、显效、治愈”四个等级。面对多分类结局时，选模型的第一道分水岭，是判断各类别之间是否存在天然的高低顺序：
 \begin{center}\small
 \begin{tabular}{lll}\toprule
-结局类型&例子&常用模型\\\midrule
-二分类&死亡／存活&二分类logistic回归（第2章）\\
-无序多分类&肺癌的病理类型、出行方式&多项logit模型\\
-有序多分类&疗效（无效／好转／显效／治愈）、病情分级&累积logit（比例优势）模型\\
-配对或匹配的二分类&$1:1$配对病例对照&条件logistic回归（第2章）\\\bottomrule
+结局类型&典型例子&常用模型\\\midrule
+二分类&死亡／存活&二分类Logistic回归（第2章）\\
+无序多分类&肺癌的病理类型、出行方式&多项logit模型（本章第1节）\\
+有序多分类&疗效分级、病情轻重、智商等级&累积logit／比例优势模型（本章第2节）\\
+配对或匹配的二分类&$1:1$或$1:M$配对病例对照&条件Logistic回归（第2章）\\\bottomrule
 \end{tabular}
 \end{center}
-无序类别之间没有大小之分，只能选定一个参照类别，分别建立其余各类相对参照类的logit方程；有序类别则可以沿着等级顺序在不同切点一分为二，若各切点上的效应相近，只需共用一套斜率就能概括整体趋势，既省参数又好解释。反过来，把有序资料放进多项logit模型虽然数学上合法，却浪费了顺序信息、参数成倍增加；而把无序资料硬套进有序模型则是完全错误的。模型选择应当由结局的测量尺度与专业含义决定，而不是看哪个$P$值更小。本章后半部分的案例讨论正围绕这一权衡展开。
+无序类别之间没有大小之分，只能选定一个参照类别，分别建立其余各类相对参照类的 logit 方程；有序类别则可以沿着等级顺序在不同切点处一分为二，若各切点上的效应相近，只需共用一套斜率就能概括整体趋势，既省参数又易于临床解释。反过来，把有序资料放进多项 logit 模型虽然数学上合法，却浪费了顺序信息、参数成倍增加；而把无序资料硬套进有序模型则是完全错误的。模型选择应当由结局的测量尺度与专业含义决定，而不是看哪个 $P$ 值更小。本章后半部分的两个综合案例与“正确应用”总结，正是围绕这一模型权衡与研究设计匹配展开。
 \section{多分类结局资料的Logistic回归分析}
 \sourcepages{4}{4-5}
 \subsection{多分类结局的Logistic回归模型}
@@ -62,6 +60,8 @@ P_k&=\frac{\exp(g_k)}{1+\sum_{k=1}^K\exp(g_k)}
 即“属于类别 $k$ 与属于参照类别的概率之比”乘以 $e^{\beta_{kj}}$。这一比值常称相对风险比（relative risk ratio, RRR），它是类别 $k$ 相对参照类别的“条件优势比”，并不是一般意义上的相对危险度 $P_k(x+1)/P_k(x)$。
 
 \textbf{更换参照类别}\quad 系数只取决于对比的两个类别：$\ln(P_k/P_l)=g_k-g_l$，故以类别 $l$ 为参照时，类别 $k$ 的系数为 $\beta_{kj}-\beta_{lj}$，原参照类别0的系数为 $-\beta_{lj}$。拟合值、似然和联合检验都不随参照类别改变。
+
+\textbf{无关选项独立性（IIA假设）}\quad 多项 logit 模型隐含一个重要结构假设——\textbf{无关选项独立性}（independence of irrelevant alternatives，IIA）：任意两个类别的概率之比 $P_k/P_l=\exp(g_k-g_l)$ 只取决于这两类自身，不受是否增删其他无关类别的影响。一个经典直觉是“红公交车与蓝公交车悖论”：若原本仅有小汽车和红公交两种出行方式且各占一半，此时新增一种仅颜色不同、路线完全相同的蓝公交，现实中蓝公交只会分流红公交的客源，而多项 logit 模型却会强行维持“小汽车与红公交之比不变”，导致概率分配失真。因此在设定无序结局类别时，各类别应当界限清晰、不可互相替代。
 \subsection{例题}
 \sourcepages{4}{10-11}
 \textbf{例3} 诊断或预测恶性肿瘤的三种组织学类型。
@@ -91,47 +91,31 @@ $X_2$&$\widehat\beta_2^{(1)}$&$-0.6494$&0.2833&5.26&0.0219&0.522\\
 \item 分化程度对组织类型的总体作用应作2个自由度的联合检验：似然比 $\chi^2=13.29$，$P=0.0013$；染色结果的联合检验 $\chi^2=8.03$，$P=0.018$。
 \item 改以鳞癌为参照：腺癌对鳞癌的分化程度系数为 $0.3454-0.6281=-0.2826$，泡状细胞癌对鳞癌为 $-0.6281$。
 \end{itemize}
-R中用\texttt{nnet::multinom()}拟合，频数表资料以\texttt{weights}给出各格例数：
-\par\noindent
-\begin{coursecode}{R}
-library(nnet)
-d3 <- expand.grid(y=c("鳞癌","腺癌","泡状"), x2=c(1,2), x1=1:3)
-d3$n <- c(10,17,26, 5,12,50, 21,17,26, 16,12,26, 15,15,16, 12,12,20)
-d3$y <- relevel(factor(d3$y), ref="泡状")             # 指定参照类别
-m <- multinom(y~x1+x2, weights=n, data=d3, trace=FALSE)
-round(summary(m)$coefficients,4); round(summary(m)$standard.errors,4)
-m0 <- multinom(y~x2, weights=n, data=d3, trace=FALSE)
-anova(m0, m)                                           # 分化程度的2自由度联合检验
-\end{coursecode}
-\begin{routput}
-     (Intercept)     x1      x2
-鳞癌     -0.9826 0.6281 -0.6494
-腺癌     -0.3461 0.3454 -0.6352
-     (Intercept)     x1     x2
-鳞癌      0.5707 0.1799 0.2833
-腺癌      0.5413 0.1728 0.2725
+为了检验分化程度 $X_1$ 对三种组织学类型的\textbf{总体作用}（$H_0:\beta_1^{(1)}=\beta_1^{(2)}=0$），应比较“仅含染色结果 $X_2$”与“同时含 $X_1$ 和 $X_2$”两个嵌套多项模型的剩余偏差：
+\ctable{例3中分化程度 $X_1$ 的2自由度联合似然比检验}{\begin{tabular}{llrrrr}\toprule
+模型&包含变量&剩余自由度&剩余偏差&似然比 $\Delta D$（$\Delta\mathrm{df}=2$）&$P$值\\\midrule
+约束模型&仅染色结果 $X_2$&32&672.9004&---&---\\
+完整模型&分化程度 $X_1+$ 染色结果 $X_2$&30&659.6105&13.2899&0.0013\\\bottomrule\end{tabular}}
+由于分化程度 $X_1$ 在两个非参照方程中各有一个斜率，检验它是否与组织类型有关必须采用 2 个自由度的联合似然比检验（$\chi^2=13.29$，$P=0.0013$），不宜仅凭单个方程中某一行的 $P$ 值仓促下结论。
 
-    Model Resid. df Resid. Dev   Test    Df LR stat.     Pr(Chi)
-1      x2        32   672.9004                                  
-2 x1 + x2        30   659.6105 1 vs 2     2 13.28992 0.001300561
-\end{routput}
-所得系数与表8完全一致。输出中每个非参照类别各占一行，即各对应一个方程；分化程度$x_1$在两个方程中各有一个系数，检验其总体作用应采用2个自由度的似然比检验（$\chi^2=13.29$），不宜分别依据两行的$P$值下结论。
+再看一个包含四个无序类别（小汽车 Car、公交 Bus、自行车 Bike 与步行 Walking，以步行为参照）的出行方式多项 Logistic 回归实例，体会多个方程并排呈现时的读表方法：
 \sourcepages{4}{12}
-\ctable{Logistic Regression Table}{\begin{tabular}{lrrrrrrr}\toprule
-Predictor&Coef&SE Coef&Z&P&Odds Ratio&\multicolumn{2}{c}{95\%CI}\\
+\ctable{出行方式（以步行为参照）的多项Logistic回归结果}{\begin{tabular}{lrrrrrrr}\toprule
+Predictor&Coef&SE Coef&$Z$&$P$&RRR&\multicolumn{2}{c}{95\%CI}\\
 &&&&&&Lower&Upper\\\midrule
-\multicolumn{8}{l}{Logit 1: (Car/Walking)}\\
+\multicolumn{8}{l}{Logit 1: (Car / Walking)}\\
 Constant&$-37.9929$&20.7069&$-1.83$&0.067&&&\\
 Distance&1.69724&0.634966&2.67&0.008&5.46&1.57&18.95\\
 Income&0.215653&0.182070&1.18&0.236&1.24&0.87&1.77\\\midrule
-\multicolumn{8}{l}{Logit 2: (Bus/Walking)}\\
+\multicolumn{8}{l}{Logit 2: (Bus / Walking)}\\
 Constant&2.12543&1.53808&1.38&0.167&&&\\
 Distance&0.653565&0.254944&2.56&0.010&1.92&1.17&3.17\\
 Income&$-0.138963$&0.0566681&$-2.45$&0.014&0.87&0.78&0.97\\\midrule
-\multicolumn{8}{l}{Logit 3: (Bike/Walking)}\\
+\multicolumn{8}{l}{Logit 3: (Bike / Walking)}\\
 Constant&$-3.27498$&3.36553&$-0.97$&0.331&&&\\
 Distance&0.708729&0.272113&2.60&0.009&2.03&1.19&3.46\\
 Income&$-0.0736886$&0.0648364&$-1.14$&0.256&0.93&0.82&1.05\\\bottomrule\end{tabular}}
+读这张表时，紧扣“参照类别是 Walking（步行）”即可迅速提炼出主要结论：在控制收入后，出行距离（Distance）每增加 1 个单位，选择小汽车、公交车、自行车相对于步行的概率之比分别乘以 $5.46$（$P=0.008$）、$1.92$（$P=0.010$）和 $2.03$（$P=0.009$），可见距离越远越倾向于放弃步行、尤其是改乘小汽车；而在控制距离后，收入（Income）每增加 1 个单位，乘公交相对于步行的概率之比乘以 $0.87$（95\%CI $0.78$--$0.97$，$P=0.014$），而对小汽车或自行车相对步行未见显著差异。表中原列标题常印作 Odds Ratio，按多项模型定义应准确理解为相对风险比（RRR）。
 \subsection{注意事项}
 \sourcepages{4}{13}
 不同的回归方程，自变量的偏回归系数不同。多分类结局变量的Logistic回归与分别做两类比较的回归模型存在差异。
@@ -178,10 +162,25 @@ P(Y=j\mid\bm x)=P(Y\le j\mid\bm x)-P(Y\le j-1\mid\bm x)
 \item $\beta_i$ 与 $j$ 无关（比例优势假设，用平行线检验考察）。
 \end{itemize}
 \begin{annotation}比例优势假设说的是：无论在哪个等级处把结局切分为“高”“低”两类，某因素的OR都相同；在logit尺度上，各累积logit随 $x$ 变化的直线互相平行。它不是说“从1级升到2级、从2级升到3级的作用相同”——后者是相邻类别logit模型的假设，比较的是相邻两级，而累积logit比较的是分界点两侧的全部等级。\end{annotation}
-\subsubsection{比例优势假定}
-比例优势假定（Proportional Odds Assumption, POA；有的资料称“等比例风险假定”，易与生存分析的比例风险假定混淆，本书统一称比例优势假设）：自变量在不同分界点上的OR相同。只有在此假定下，才能用一个OR概括自变量与“等级更高”的关联。若假定不成立，可改用部分比例优势模型（只让违背假定的变量的系数随 $j$ 变化）、广义有序logit模型（所有系数随 $j$ 变化），或不利用顺序信息的多项Logit模型。有序Probit模型同样要求各阈值处斜率相同（平行假设），只是把Logistic分布换成正态分布，不能解决不平行问题。
+\subsubsection{比例优势假定与参数化符号陷阱}
+比例优势假定（Proportional Odds Assumption，POA；有的资料称“等比例风险假定”，易与生存分析的比例风险假定混淆，本书统一称\textbf{比例优势假设}）：自变量在不同分界点上的 OR 相同。只有在此假定下，才能用一个 OR 概括自变量与“等级更高”的关联。
+
+实际阅读文献和统计报告时，还必须高度警惕有序 Logistic 回归的\textbf{符号约定差异}：不同教材和输出表格对累积概率的建模方向不同，导致同一个系数 $\beta$ 的正负号截然相反：
+\ctable{有序累积Logit模型常见参数化写法与系数符号对照}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.0cm}X}\toprule
+模型写法&$\beta>0$ 的含义&备注\\\midrule
+$\logit P(Y>j)=-\alpha_j+\bm x^\top\bm\beta$（本书写法）&$x$ 越大，处于\textbf{更高等级}的优势越大&与潜在变量 $Y^*=\bm x^\top\bm\beta+\varepsilon$ 方向一致，直观易读\\\addlinespace
+$\logit P(Y\le j)=\alpha_j-\bm x^\top\bm\beta$&同上：$x$ 越大，处于\textbf{更高等级}的优势越大&与上式完全等价（因为 $\logit(1-p)=-\logit p$）\\\addlinespace
+$\logit P(Y\le j)=\alpha_j+\bm x^\top\bm\beta$&$x$ 越大，处于\textbf{更低等级}的优势越大&系数与前两式\textbf{恰好差一个负号}，解读前务必核对建模方向\\\bottomrule\end{tabularx}}
+
+当比例优势假设明显不成立时，不宜强行报告单一的累积 OR，可根据数据结构选用以下替代策略：
+\begin{itemize}
+\item \textbf{部分比例优势模型（partial proportional odds model）：}仅放松违背假设的少数变量的斜率约束（允许其随分界点 $j$ 变化），其余变量仍共用单一斜率，兼顾简约与灵活。
+\item \textbf{广义有序 logit 模型（generalized ordered logit）：}允许全部自变量的斜率随分界点 $j$ 变化。
+\item \textbf{多项 logit 模型（multinomial logit）：}彻底放弃有序假设，分别建模各类相对于参照类的概率比（参数增多但无平行线限制）。
+\item 注意：\textbf{有序 Probit 模型}只是把标准 Logistic 分布换成标准正态分布，同样要求各阈值处斜率相等（平行假设），因此\textbf{不能}用来解决违背比例优势的问题。
+\end{itemize}
 \subsubsection{平行线检验（Test of Parallel Lines）}
-$H_0$：所有分界点的 $\beta$ 相同（满足假定）。$H_1$：至少一个分界点的 $\beta$ 不同（不满足假定）。比较“约束模型（强制所有 $\beta$ 相同）”与“非约束模型（允许 $\beta$ 随 $j$ 变化）”的似然比卡方（LR $\chi^2$），$\mathrm{df}=m(K-2)$。若 $P>0.05$，只能说未发现违背假设的充分证据，不等于证明了假设成立：样本小时检验效能低，样本很大时又会把无实际意义的微小差别判为显著。应同时比较各分界点分别拟合的二分类OR是否接近。
+$H_0$：所有分界点的 $\beta$ 相同（满足假定）。$H_1$：至少一个分界点的 $\beta$ 不同（不满足假定）。比较“约束模型（强制所有 $\beta$ 相同）”与“非约束模型（允许 $\beta$ 随 $j$ 变化）”的似然比卡方（LR $\chi^2$），$\mathrm{df}=m(K-2)$。若 $P>0.05$，只能说未发现违背假设的充分证据，不等于证明了假设成立：样本小时检验效能低，样本很大时又会把无实际意义的微小差别判为显著。因此，在看平行线检验的同时，务必在每个分界点分别拟合二分类 Logistic 回归，直观核查各切点上的斜率（或 OR）是否确实相近。
 \subsection{举例}
 \sourcepages{4}{21-22}
 \textbf{例4} 考察母亲文化程度（自变量 $X$）与儿童智力水平（有序4分类因变量 $Y$）的关系。
@@ -191,48 +190,28 @@ $H_0$：所有分界点的 $\beta$ 相同（满足假定）。$H_1$：至少一�
 1&22&57&11&1&91\\2&81&236&112&4&433\\3&30&135&105&10&280\\4&3&26&17&7&53\\合计&136&454&245&22&857\\\bottomrule\end{tabular}}
 \ctable{表10\quad 儿童智力等级与母亲文化程度的累积优势Logistic回归}{\begin{tabular}{lrrrr}\toprule
 变量&回归系数&标准误&$Z$&$P$\\\midrule
-$x$&0.6373&0.0934&6.824&0.000\\
-常数项 $\alpha_1$&$-1.4578$&0.1454&&\\
-常数项 $\alpha_2$&1.2254&0.1358&&\\
-常数项 $\alpha_3$&3.5630&0.1935&&\\\bottomrule\end{tabular}}
+$x$&0.6373&0.0934&6.824&$<0.001$\\
+阈值 $\alpha_1$（$1\mid 2$）&$-1.4578$&0.1454&$-10.028$&\\
+阈值 $\alpha_2$（$2\mid 3$）&1.2254&0.1358&9.023&\\
+阈值 $\alpha_3$（$3\mid 4$）&3.5630&0.1935&18.418&\\\bottomrule\end{tabular}\par\smallskip\begin{minipage}{.88\linewidth}\footnotesize 注：全精度极大似然核算得 $\widehat\beta=0.6374$（$\SE=0.0934$），三个阈值依次为 $-1.4579$、$1.2254$、$3.5636$，与表10仅在第四位小数相差 $1$（舍入差异）；剩余偏差 $=1873.039$，$\mathrm{AIC}=1881.039$。\end{minipage}}
 \[
 \logit P_j=-\alpha_j+0.6373x,\qquad \OR=e^{0.6373}=1.89.
 \]
-母亲的文化程度每提高一个等级，无论以哪个智商等级为分界，儿童智商等级高于该分界相对于不高于该分界的优势均乘以1.89（增加89\%）。注意增加的是优势而非概率。
+母亲的文化程度每提高一个等级，无论以哪个智商等级为分界，儿童智商等级高于该分界相对于不高于该分界的优势均乘以 $1.89$（增加 $89\%$）。注意增加的是优势而非概率。
 
-\revnote{用R的 \texttt{MASS::polr} 复算（$n=857$）：$\widehat\beta=0.6374$（SE 0.0934），阈值 $-1.4579$、$1.2254$、$3.5636$，与表10一致（$\alpha_3$ 末位差别为舍入）。平行线检验：允许三个分界点斜率不同的模型与本模型比较，LR $\chi^2=0.16$，$\mathrm{df}=2$，$P=0.92$；三个分界点分别作二分类Logistic回归的斜率为0.631、0.628、0.720，彼此接近，未见违背比例优势假设的证据。}
-相应的R代码与输出如下：
-\par\noindent
-\begin{coursecode}{R}
-library(MASS)
-d4 <- data.frame(y=factor(rep(1:4,4),ordered=TRUE), x=rep(0:3,each=4),
-                 n=c(22,81,30,3, 57,236,135,26, 11,112,105,17, 1,4,10,7))
-p <- polr(y~x, weights=n, data=d4, Hess=TRUE); summary(p)
-sapply(1:3, function(j)        # 在三个分界点分别作二分类logistic回归
-  coef(glm(I(as.integer(y)>j)~x, weights=n, family=binomial, data=d4))["x"])
-\end{coursecode}
-\begin{routput}
-Coefficients:
-   Value Std. Error t value
-x 0.6374     0.0934   6.824
+为直观核查本例的比例优势假设，将智商等级分别在 $1\mid 2$、$2\mid 3$、$3\mid 4$ 三个切点处一分为二，各自拟合二分类 Logistic 回归，并与累积 logit 模型的共用斜率对比：
+\ctable{例4各分界点二分类Logistic回归斜率与累积模型对照}{\begin{tabular}{llrr}\toprule
+分界方式&对比含义&斜率 $\widehat\beta$&对应 $\OR=e^{\widehat\beta}$\\\midrule
+切点 $1\mid 2$&$Y>1$ 对 $Y\le 1$&0.6309&1.879\\
+切点 $2\mid 3$&$Y>2$ 对 $Y\le 2$&0.6279&1.874\\
+切点 $3\mid 4$&$Y>3$ 对 $Y\le 3$&0.7197&2.054\\\midrule
+累积logit模型（共用斜率）&全部切点合并估计&0.6374&1.892\\\bottomrule\end{tabular}}
+可见三个切点分别算得的斜率（$0.631$、$0.628$、$0.720$）彼此非常接近；相应的平行线检验结果为似然比 $\chi^2=0.16$（$\mathrm{df}=2$，$P=0.92$），未发现违背比例优势假设的证据，因此采用单一累积 OR 来概括整体关联是合理且稳健的。
 
-Intercepts:
-    Value    Std. Error t value 
-1|2  -1.4579   0.1454   -10.0279
-2|3   1.2254   0.1358     9.0232
-3|4   3.5636   0.1935    18.4175
+\begin{sikao}[有序模型与多项logit模型的效率权衡]
+同一批儿童智力资料（$n=857$），如果改用不利用顺序信息的多项 logit 模型拟合，需要建立 $3$ 个独立方程，每个方程含 $1$ 个截距和 $1$ 个斜率，共 $6$ 个参数；而累积 logit 模型仅需 $3$ 个阈值加 $1$ 个共用斜率，共 $4$ 个参数。两者的信息准则对比如下：多项 logit 模型 $\mathrm{AIC}=1884.9$，累积 logit 模型 $\mathrm{AIC}=1881.0$，有序模型更优。
 
-Residual Deviance: 1873.039 
-AIC: 1881.039 
-        x         x         x 
-0.6308933 0.6278775 0.7197457
-\end{routput}
-\texttt{polr()}的参数化为$\logit P(Y\le j)=\zeta_j-\beta x$，输出中的\texttt{1|2}、\texttt{2|3}、\texttt{3|4}为三个阈值$\alpha_j$。最后一行给出检查比例优势假设的简便方法：在各分界点将等级一分为二，分别拟合二分类logistic模型。三个斜率0.631、0.628、0.720相差不大，与平行线检验的结论一致。
-
-\begin{sikao}[有序模型与多项logit模型的比较]
-同一资料若采用多项logit模型（\texttt{multinom(y~x, weights=n, data=d4)}），需3个方程，每个方程含1个截距和1个斜率，共6个参数；累积logit模型仅含3个阈值与1个斜率，共4个参数。两者的AIC分别为1884.9和1881.0，有序模型较优。
-
-有序模型减少的两个参数，以一个较强的假设为代价：母亲文化程度对儿童智商等级的作用在各分界点上相同。该假设成立时，有序模型合并三个分界点的信息估计一个OR，结果更稳定，解释也更简明（母亲文化程度每提高一级，儿童智商等级较高的优势乘以1.89）。该假设明显不成立时，应改用部分比例优势模型或多项logit模型。
+有序模型省下的这 $2$ 个参数，是以一条较强的结构假设换来的：母亲文化程度对儿童智商等级的 OR 在各分界点上恒定不变。当该假设基本成立时，有序模型合并三个切点的信息共同估计一个 OR，标准误更小、检验效能更高、临床解读也更加简明；当该假设被明显违背时，则不应贪图简约，而应改用部分比例优势模型或多项 logit 模型。
 \end{sikao}
 \section{案例讨论}
 \sourcepages{4}{23-31}
@@ -348,7 +327,12 @@ Alzheimers Dement. 2021 Aug;17(8):1383--1390. doi:10.1002/alz.12303. Epub 2021 M
 结局变量：新发痴呆（$Y=1$），未发生痴呆的同胞对照（$Y=0$）。协变量：年龄、性别等……。
 \begin{annotation}暴露变量：无序多分类；结局变量：二分类。\end{annotation}
 \subsubsection{方法应用}
-统计方法：描述性分析，定量资料，均值标准差；定性资料，频数构成比。方法：Conditional logistic regression models。报告：OR，95\%CI。其他……。
+本研究在统计策略上将“全队列分析”与“共同双生子配对分析”巧妙结合，形成相互印证的证据链：
+\begin{itemize}
+\item \textbf{基线描述与组间比较：}定量资料以均数 $\pm$ 标准差描述并采用独立样本 $t$ 检验比较；分类资料以频数（构成比）描述并采用 $\chi^2$ 检验比较。
+\item \textbf{全队列分析（广义估计方程 GEE）：}由于全队列 41\,727 名个体来自成对的双胞胎，同对双生子之间存在相关性，直接用普通非条件 Logistic 回归会低估标准误；采用 GEE 可在校正对内相关的前提下，估计全人群中不同生命阶段抑郁症与痴呆的调整 OR 及其 95\%CI。
+\item \textbf{共同双生子配对分析（条件 Logistic 回归）：}仅纳入 1439 对痴呆结局不一致的双生子，通过条件似然消去对子截距，自动控制难以测量的共同遗传背景与早年家庭环境。将条件 Logistic 回归得到的 OR 与全队列 GEE 的 OR 作比较（$P=0.60$，无显著差异），若二者基本一致，便说明遗传和早年环境混杂无法解释抑郁症与痴呆之间的关联。
+\end{itemize}
 \subsubsection{结果及解释}
 \sourcepages{4}{37-38}
 \ctable{TABLE 1\quad Baseline characteristics of the study population ($N=41,727$) by incident dementia status}{\begin{tabular}{lrrr}\toprule
@@ -388,7 +372,7 @@ Abbreviations: CI, confidence interval; OR, odds ratio.
 \begin{annotation}TABLE 3中的四格表按对子计数。条件Logistic回归只用暴露不一致的对子：病例有抑郁、同胞无抑郁的140对，病例无抑郁、同胞有抑郁的60对，粗配对OR $=140/60=2.33$，与基本调整OR 2.34（1.73--3.17）接近；两人都无或都有抑郁的1224对、15对不提供信息。原文转述的区间“1.74--2.30”不含点估计2.36，系将上限3.20误作2.30。\end{annotation}
 \subsubsection{注意事项}
 \sourcepages{4}{39}
-病例对照研究：给出明确的匹配因素。暴露的定义和赋值：分类变量。回归系数的解释：$\OR>1$ 或 $\OR<1$，要明确暴露的参照组。统计方法的应用：Conditional logistic regression models。
+解读这一类双生子匹配研究时，应重点核查四个环节：一是明确匹配因素及其控制的混杂范围（同对双生子自动控制共同遗传与早年家庭环境，但对内不同的成年期生活方式和合并症仍需作为协变量纳入多因素模型）；二是明确无序多分类暴露的界定窗口（早年、中年、晚年、终身）与参照组（终身无抑郁）；三是理解条件 Logistic 回归仅利用暴露不一致对子的信息（本例为 $140+60=200$ 对，虽然总配对数达 $1439$ 对，但有效信息量取决于这 $200$ 对）；四是正确结合 OR 方向与 95\%CI 宽度作审慎推断。
 \section{Logistic回归的正确应用}
 \sourcepages{4}{40-43}
 \subsection{实际应用中的注意事项：数据}
@@ -417,7 +401,7 @@ Abbreviations: CI, confidence interval; OR, odds ratio.
 &病例&对照&病例&对照&病例&对照&病例&对照&病例&对照\\\midrule
 0--79&5&35&25&29&42&27&24&18&96&109\\
 80+&5&270&21&138&34&139&44&119&104&666\\\bottomrule\end{tabular}}
-\begin{annotation}结局：食管癌病例 $Y=1$，对照 $Y=0$。年龄组宜以哑变量进入模型（不宜直接用1--4的等级赋值，否则强加了logit尺度上的等距线性关系）。资料按年龄分层后汇总，可用 \texttt{cbind(病例数, 对照数)} 作为分组二项响应。\end{annotation}
+\begin{annotation}结局：食管癌病例 $Y=1$，对照 $Y=0$。年龄组宜以哑变量进入模型（不宜直接用1--4的等级赋值，否则强加了logit尺度上的等距线性关系）。资料按年龄分层后汇总，可直接按分组二项资料（每层记录病例数与总例数）拟合非条件Logistic回归。\end{annotation}
 \begin{enumerate}
 \item 构建Logistic回归模型。
 \item 解释回归系数的含义。
@@ -436,134 +420,19 @@ Abbreviations: CI, confidence interval; OR, odds ratio.
 \answer{(1) $\ln(P_2/P_1)=\ln(P_2/P_3)-\ln(P_1/P_3)=0.6365-0.2827x_1+0.0142x_2$。(2) $x_1=2$、$x_2=1$ 时 $g_1=-0.9826+1.2562-0.6494=-0.3758$，$g_2=-0.3461+0.6908-0.6352=-0.2905$，$P_3=1/(1+e^{-0.3758}+e^{-0.2905})=0.411$，$P_1=0.282$，$P_2=0.307$（观察比例为 $21/64=0.33$、$17/64=0.27$、$26/64=0.41$）。}
 \section*{小结}
 \sourcepages{4}{48-49}
-非条件Logistic回归；条件Logistic回归；无序多分类结局资料的Logistic回归；有序多分类结局资料的Logistic回归；Logistic回归分析的思路与策略、基本步骤、注意事项、软件实现。
-\section{附录：Logistic回归的软件实现}
-\sourcepages{4}{50-52}
-\Needspace{5\baselineskip}
-\subsection{R语言的实现}
-非条件Logistic回归：
-\par\noindent
-\begin{coursecode}{R}
-glm(Y ~ X1+X2+X3, family=binomial(link='logit'), data=mydata)
-\end{coursecode}
-\par
-\texttt{Y} 取0/1时，模型化的是 $P(Y=1)$；若 \texttt{Y} 为因子，模型化的是第二个水平的概率，应先用 \texttt{factor(Y, levels=c("未发生","发生"))} 明确顺序。分类自变量用 \texttt{factor()} 并以 \texttt{relevel(x, ref=)} 指定参照组。以例1的分组资料验证，用
-\begin{center}\texttt{glm(cbind(死亡数, 存活数) \textasciitilde{} x1+x2+x3, family=binomial)}\end{center}
-得到与表2相同的系数。
-\Needspace{6\baselineskip}
-条件Logistic回归：
-\par\noindent
-\begin{coursecode}{R}
-library(survival)
-fit.full <- clogit(y ~ x1 + x2 + x3 + strata(id), data=mydata)
-\end{coursecode}
-\par
-\begin{annotation}\texttt{y} 为1（病例）/0（对照），\texttt{strata(id)} 指定配对号，每个配对一个层；层内截距被条件似然消去，故输出中没有截距。资料为每人一行（每对两行）。例2只列出5对的记录，表5无法据此复算；可用配对四格表验证：只含一个0/1暴露时，\texttt{clogit} 的 $\exp(\widehat\beta)=c/b$。\end{annotation}
-\Needspace{7\baselineskip}
-有序分类结局的Logistic回归：
-\par\noindent
-\begin{coursecode}{R}
-library(MASS)
-mydata2$y <- factor(mydata2$y, levels=1:4, ordered=TRUE)
-m <- polr(y ~ x, data=mydata2, weights=freq, Hess=TRUE)
-summary(m)
-\end{coursecode}
-\par
-包名为 \texttt{MASS}（区分大小写，\texttt{mass} 无法加载）。响应必须是按等级顺序排列的有序因子；\texttt{weights=freq} 为频数权重。\texttt{polr} 的参数化为 $\logit P(Y\le j)=\zeta_j-\bm x^\top\bm\beta$，与本章的 $\logit P(Y>j)=-\alpha_j+\bm x^\top\bm\beta$ 一致（$\zeta_j=\alpha_j$）。以例4验证：$\widehat\beta=0.6374$，阈值 $-1.4579$、$1.2254$、$3.5636$。
-\Needspace{7\baselineskip}
-无序多分类结局的Logistic回归：
-\par\noindent
-\begin{coursecode}{R}
-library(nnet)
-mydata$y <- relevel(factor(mydata$y), ref="3")   # 指定参照类别
-model <- multinom(y ~ x1 + x2, data=mydata, weights=freq)
-summary(model)
-\end{coursecode}
-\par
-以例3（更正后的表7，染色 $+=1$、$-=2$，参照类别为泡状细胞癌）验证，可精确得到表8的系数和标准误。
-\subsection{SPSS软件实现}
-\sourcepages{4}{53-54}
-\cfigure{SPSS菜单路径}{\begin{tikzpicture}[every node/.style={font=\small},node distance=8mm and 10mm]
-\node[draw] (a) {Analyze};\node[draw,right=of a] (r) {Regression};
-\node[draw,right=of r,yshift=12mm] (b) {Binary Logistic};
-\node[draw,right=of r] (m) {Multinomial Logistic};
-\node[draw,right=of r,yshift=-12mm] (o) {Ordinal};
-\node[draw,below=15mm of a] (s) {Survival};\node[draw,right=of s] (c) {Cox regression：条件Logistic回归};
-\draw[PlotPrimary,line width=.65pt,-{Stealth}] (a)--(r);\draw[PlotPrimary,line width=.65pt,-{Stealth}] (r.east)--(b.west);\draw[PlotPrimary,line width=.65pt,-{Stealth}] (r)--(m);\draw[PlotPrimary,line width=.65pt,-{Stealth}] (r.east)--(o.west);\draw[PlotPrimary,line width=.65pt,-{Stealth}] (s)--(c);
-\end{tikzpicture}}
-\Needspace{10\baselineskip}
-条件Logistic回归：
-\par\noindent
-\begin{coursecode}{SPSS}
-COXREG time #产生新变量，病例赋值1，对照赋值2（对照的时间晚于病例）
- /STATUS=y(1) #结局变量，病例1，对照0；y(1)表示取值1为“事件”
- /STRATA=id #分层变量，对子号
- /METHOD=ENTER x1 x2 x3 x4 x5
- /PRINT=CI(95)
- /CRITERIA=PIN(.05) POUT(.10) ITERATE(20).
-\end{coursecode}
-\par
-\Needspace{6\baselineskip}
-\subsection{SAS软件实现}
-\sourcepages{4}{55-57}
-\par\noindent
-\begin{coursecode}{SAS}
-PROC LOGISTIC data= ;
-MODEL y(event='1')=x1 x2 x3 x4 /cl rl lackfit selection=stepwise;
-\end{coursecode}
-\par
-cl：输出参数估计值的置信区间；rl：输出OR的可信区间；lackfit：输出Hosmer--Lemeshow拟合优度指标；selection：可以指定自变量选择的方法。PROC LOGISTIC默认对排序在前的取值（0/1编码时为0）建模，因此要用 \texttt{y(event='1')} 或 \texttt{descending} 指定事件，否则系数符号全部相反。
-
-\Needspace{9\baselineskip}
-有序多分类结局：
-\par\noindent
-\begin{coursecode}{SAS}
-PROC LOGISTIC data= ;
-CLASS x1 (ref=first) / param=ref;
-MODEL y(descending)=x1 x2 x3 /link=clogit;
-ODDSRATIO x1;
-RUN;
-\end{coursecode}
-\par
-有序结局用累积logit连接（\texttt{link=clogit}，有序响应时为默认），输出中的比例优势假设比分检验（Score Test for the Proportional Odds Assumption）即平行线检验。把 \texttt{link=glogit} 写在有序模型中是错误的：\texttt{glogit}（广义logit）是无序多分类的多项Logit模型。\texttt{descending} 使模型化的是较高等级的累积概率 $P(Y\ge j)$，与本章 $\logit P(Y>j)$ 的方向一致；不加时SAS对 $P(Y\le j)$ 建模，斜率符号相反。频数资料加 \texttt{FREQ freq;}。
-\Needspace{10\baselineskip}
-无序多分类结局：
-\par\noindent
-\begin{coursecode}{SAS}
-PROC SORT;
-BY descending y;
-PROC CATMOD order=data;
-DIRECT x;
-MODEL y=x;
-RUN;
-\end{coursecode}
-\par
-CATMOD以排序后的最后一个类别为参照，故需先排序以控制参照类别。也可用 \texttt{PROC LOGISTIC; MODEL y(ref='3')=x1 x2 / link=glogit;}，以 \texttt{ref=} 直接指定参照类别。
-\Needspace{8\baselineskip}
-条件Logistic回归：
-\par\noindent
-\begin{coursecode}{SAS}
-PROC PHREG;
-MODEL time*case(0)=x1-x7/ties= selection= risklimits;
-STRATA id;
-RUN;
-\end{coursecode}
-\par
-\subsection{STATA软件实现}
-\sourcepages{4}{58}
-STATA有一组命令用于Logistic回归分析：\texttt{logistic}、\texttt{logit}、\texttt{clogit}、\texttt{mlogit}、\texttt{ologit}。
+本章将 Logistic 回归拓展至多分类结局，并系统梳理了整类模型的规范应用原则。对\textbf{无序多分类}结局，采用多项 logit 模型联合估计 $K$ 个相对参照类的方程，参数共 $K(p+1)$ 个，系数取指数为相对风险比（RRR），评价自变量总体作用应作 $K$ 自由度的联合检验，并注意无关选项独立性（IIA）假设；对\textbf{有序多分类}结局，首选累积 logit（比例优势）模型，通过共用斜率把参数精简至 $(K-1)+m$ 个，但须结合平行线检验与各切点分别拟合的 OR 核查比例优势假设，同时留心不同参数化下的系数正负号约定。实际应用中，应贯穿“数据设计—模型假设—效应解读”三个环节，避免盲目逐步筛选、遗漏分离现象或把 OR 误读为概率倍数。
 
 \begin{fuxi}[复习题]
 \begin{enumerate}
 \item 结局为4类无序变量，模型含3个自变量，计算多项logit模型的参数个数，以及检验某一自变量总体作用的自由度。\\
 \textit{答：$3\times(3+1)=12$个；自由度为3。}
-\item 解释多项logit模型中$\exp(\beta_{kj})$的含义。\\
-\textit{答：其他变量不变时，$x_j$每增加1个单位，“属于类别$k$与属于参照类别的概率之比”乘以$\exp(\beta_{kj})$（相对风险比RRR）。}
+\item 解释多项logit模型中 $\exp(\beta_{kj})$ 的含义，并说明它与二分类OR、相对危险度RR的关系。\\
+\textit{答：其他变量不变时，$x_j$ 每增加1个单位，“属于类别 $k$ 与属于参照类别的概率之比”乘以 $\exp(\beta_{kj})$（相对风险比 RRR）；它本质上是类别 $k$ 相对参照类别的条件优势比，而非单独某一类概率之比 $P_k(x+1)/P_k(x)$。}
 \item 结局为4个等级、含2个自变量的累积logit模型，计算参数个数及平行线检验的自由度。\\
 \textit{答：$3+2=5$个；$m(K-2)=2\times2=4$。}
-\item 解释比例优势假设的含义。\\
-\textit{答：在任一等级处将结局分为“高”“低”两类，某因素的OR均相同。}
-\item 平行线检验$P=0.92$，说明能否据此认为比例优势假设成立。\\
-\textit{答：只能说明未发现违背该假设的证据，还应比较各分界点分别拟合的OR是否接近。}
+\item 解释比例优势假设的含义，并说明该假设明显不成立时的替代建模方案。\\
+\textit{答：在任一等级切点处将结局分为“高”“低”两类，某因素的OR均相同。若明显不成立，可改用部分比例优势模型、广义有序logit模型或多项logit模型（有序Probit模型同样要求平行假设，不能解决该问题）。}
+\item 平行线检验 $P=0.92$，说明能否据此认为比例优势假设成立。\\
+\textit{答：只能说明未发现违背该假设的证据，还应比较各分界点分别拟合的二分类OR是否确实接近。}
 \end{enumerate}
 \end{fuxi}

@@ -30,7 +30,7 @@ COURSES = [
     dict(id='glm', title='广义线性模型', english='Generalized Linear Models', pages=301,
          description='将回归扩展到二分类、计数与生存资料，建立模型选择的全局视野。',
          topics=['Logistic 回归', '生存分析', '对数线性模型', '计数回归'], exercises={1: 1, 3: 2, 5: 3, 7: 4},
-         supplements={8: 'supplement/ex8.tex'}, updated='2026-11-21'),
+         supplements={8: 'supplement/ex8.tex'}, updated='2026-11-28'),
     # R practice notes: prepared from the R learning kit by scripts/prepare_rcode.py.
     # Chapter 0 is the guide to the kit; there are no exercise sets.
     dict(id='rcode', title='应用线性回归 · R 实操', english='Applied Linear Regression in R', pages=60,

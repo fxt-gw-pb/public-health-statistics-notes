@@ -1,19 +1,30 @@
 \chapter{广义线性模型基本概念与方法}
 \sourcepages{2}{1}
-公共卫生研究中有大量非连续的结局变量：死亡与否、是否患病是二分类变量；病情轻、中、重是有序分类变量；一年内哮喘发作次数、某地某病新发病例数是计数变量；从确诊到死亡的时间是生存时间。把这类资料直接套进线性回归，往往会撞上两堵墙：一是预测值可能越界（比如算出负数概率或负的发病次数），二是离散资料的方差天然随均数变化，不再满足等方差假设。
+在《应用线性回归》中，我们面对的因变量始终是连续型定量变量（如血压、肺活量、血糖），模型假定条件均数本身就是自变量的线性函数，且误差服从等方差的正态分布。但走入真实的公共卫生与临床研究，大量结局并不是连续的：患者死亡与否、是否患病是\textbf{二分类变量}；肿瘤病理分型是\textbf{无序多分类变量}；疗效等级或病情轻重是\textbf{有序多分类变量}；一年内哮喘发作次数、某地某病新发病例数是\textbf{计数变量}；从确诊到死亡经历的月数是带删失的\textbf{生存时间}。如果把这类资料直接套进线性回归，往往会迎头撞上两堵墙：一是预测值可能严重越界（比如算出负概率、超过 $1$ 的概率或负的发病次数），二是离散资料的方差天然随均数大小而改变，不再满足等方差与正态残差假设。
 
-广义线性模型（GLM）用一套非常整洁的思路把这些看似分散的方法统一起来。后面各章遇到的模型，本质上都是在做三个选择：
+\textbf{广义线性模型}（generalized linear model，GLM）用一套非常整洁的统一框架把这些看似分散的统计方法串了起来。后面各章遇到的各种回归模型，本质上都是在围绕以下三个部件做选择：
 \begin{enumerate}
-\item \textbf{随机部分（结局的分布）：}二分类资料对应二项分布，计数资料对应Poisson分布或负二项分布。选定分布，也就同时定下了方差随均数变化的规律。
-\item \textbf{连接函数（均数如何接上线性组合）：}不再强求条件均数$\mu$本身等于$\beta_0+\beta_1x_1+\cdots$，而是先对$\mu$作适当变换$g(\mu)$再与线性组合画等号。选logit连接，系数就是对数OR；选log连接，系数就是对数RR或对数率比。
-\item \textbf{参数估计：}统一用极大似然法，数值计算上归结为迭代加权最小二乘（IRLS）。
+\item \textbf{随机部分（结局的条件分布）：}二分类资料对应二项分布，计数资料对应Poisson分布或负二项分布。选定分布族，也就同时定下了方差随均数变化的规律（方差函数 $V(\mu)$）。
+\item \textbf{系统部分（线性预测量）：}把协变量组合成线性形式 $\eta_i=\beta_0+\beta_1x_{i1}+\cdots+\beta_mx_{im}=\bm x_i^\top\bm\beta$，它在整条实轴 $(-\infty,+\infty)$ 上自由取值。
+\item \textbf{连接函数（均数与线性预测量的桥梁）：}不再强求条件均数 $\mu_i$ 本身等于线性组合，而是先对条件均数作适当单调变换 $g(\mu_i)$，再令 $g(\mu_i)=\eta_i$。选 logit 连接，系数对应对数 OR；选 log 连接，系数对应对数率比（RR/IRR）。
 \end{enumerate}
-顺着这条主线看，logistic回归、Poisson回归与负二项回归只是上述三要素的不同组合；Cox回归与对数线性模型严格来说不完全落在标准指数族GLM内，但建模与推断的思路一脉相承。
+参数估计方面，GLM 统一基于极大似然估计（MLE），数值求解归结为迭代加权最小二乘（IRLS）。在进入细节之前，先把全书八章涉及的核心模型放进一张总览表，建立全局地图：
+\ctable{全书核心模型总览与选用地图}{\footnotesize\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{1.8cm}X}\toprule
+结局类型与场景&代表模型&条件分布&常用连接&核心效应量&本书章节\\\midrule
+连续定量结局&多重线性回归&正态分布&恒等 $g(\mu)=\mu$&均数差 $\beta$&第1章（对照基准）\\\addlinespace
+二分类结局&非条件Logistic&二项分布&$\logit(P)$&优势比 OR&第2章\\\addlinespace
+配对/匹配二分类&条件Logistic&条件二项&$\logit(P)$&条件 OR&第2章\\\addlinespace
+无序/有序多分类&多项/累积Logit&多项分布&广义/累积logit&RRR / 累积OR&第3章\\\addlinespace
+含删失的生存时间&KM、log-rank、Cox&半参数（无分布假定）&$\ln h(t)$（相对风险）&风险比 HR&第4、5章\\\addlinespace
+高维列联表结构&对数线性模型&Poisson / 多项&$\ln F$（对数频数）&条件 OR&第6章\\\addlinespace
+计数/发生率资料&Poisson / 负二项&Poisson / NB2&$\ln\mu$（加 offset）&率比 RR / IRR&第7章\\\bottomrule\end{tabularx}}
+顺着这条主线看，线性回归、Logistic回归、Poisson回归与负二项回归只是上述三要素的不同组合；Cox回归与对数线性模型虽不完全落入标准指数族GLM的狭义定义（前者为半参数部分似然模型，后者平等分析多维列联表的频数结构），但在对数线性预测量、似然推断与模型比较的思维上与GLM一脉相承。
+
 \section{广义线性模型}
 \sourcepages{2}{2}
-\subsection{广义线性模型}
+\subsection{从经典线性模型到广义线性模型}
 \sourcepages{2}{3-5}
-经典的线性模型要求因变量是连续型的定量变量，但是我们所关心的因变量往往包括非连续的分类变量，比如 $0$--$1$ 变量。
+经典线性模型要求因变量是连续型定量变量，但在医学与公共卫生研究中，我们经常面对的是非连续的分类结局，最典型的就是 $0$--$1$ 二分类变量。先看一个贯穿前两章的真实临床实例。
 
 \textbf{例1（横断面研究）} 在研究医院抢救急性心肌梗塞（AMI）患者能否成功的危险因素的调查中，某医院收集了5年中该院所有的AMI患者的抢救病史（有关危险因素很多，由于篇幅有限，本例仅列出3个），共200例。
 \begin{itemize}
@@ -29,58 +40,55 @@ $X_1$&$X_2$&$X_3$&$N$&$X_1$&$X_2$&$X_3$&$N$\\\midrule
 0&0&0&35&0&0&0&4\\0&0&1&34&0&0&1&10\\0&1&0&17&0&1&0&4\\0&1&1&19&0&1&1&15\\1&0&0&17&1&0&0&6\\1&0&1&6&1&0&1&9\\1&1&0&6&1&1&0&6\\1&1&1&6&1&1&1&6\\\bottomrule
 \end{tabular}}
 \sourcepages{2}{6-9}
+面对表6的数据，如果沿用线性回归直接写出
 \[
-\widehat Y=b_0+b_1x_1+b_2x_2+b_3x_3\qquad ?\ \times
+\widehat Y=b_0+b_1x_1+b_2x_2+b_3x_3,
 \]
-$Y$ 是二分类变量，服从二项分布，事件发生的概率记为 $P$。
+立刻就会面临根本矛盾：等式右端是自变量的线性组合，理论上可以在 $(-\infty,+\infty)$ 内任意取值；而等式左端应当刻画死亡概率 $P=P(Y=1\mid\bm x)$，它被严格限制在 $(0,1)$ 之间。既然 $Y$ 是二分类变量、服从二项分布，事件发生的概率记为 $P$，解决值域不匹配的办法就是对概率 $P$ 先做一次\textbf{logit变换}：先把概率 $P\in(0,1)$ 转为优势（odds）$P/(1-P)\in(0,+\infty)$，再取自然对数映射到整条实轴 $(-\infty,+\infty)$，然后再与自变量的线性组合画等号：
 \begin{align*}
 \ln\left(\frac{P}{1-P}\right)&=\beta_0+\beta_1x_1+\beta_2x_2+\beta_3x_3,\\
-\ln\left(\frac{P}{1-P}\right)&=\logit(P)=\beta_0+\beta_1x_1+\beta_2x_2+\beta_3x_3.
+\logit(P)&=\beta_0+\beta_1x_1+\beta_2x_2+\beta_3x_3.
 \end{align*}
 \cfigure{图2\quad Logistic回归中线性预测量 $\eta$（logit值）与 $P$ 的关系示意图}{
 \begin{tikzpicture}\begin{axis}[width=10cm,height=6cm,axis lines=middle,xmin=-5,xmax=5,ymin=0,ymax=1.02,xtick={-5,-4,...,5},ytick={.1,.2,...,1},xlabel={$\eta$},ylabel={$P$}]
 \addplot[PlotPrimary,line width=1pt,domain=-5:5,samples=101]{1/(1+exp(-x))};
 \end{axis}\end{tikzpicture}}
-\textbf{Logistic回归模型}
+将上述做法推广到任意 $m$ 个自变量，就得到一般形式的\textbf{Logistic回归模型}：
 \begin{align*}
 \ln\left(\frac P{1-P}\right)&=\beta_0+\beta_1x_1+\beta_2x_2+\cdots+\beta_mx_m,\\
 \logit(P)&=\beta_0+\beta_1x_1+\beta_2x_2+\cdots+\beta_mx_m,\\
 P&=\frac{e^{\beta_0+\beta_1x_1+\cdots+\beta_mx_m}}{1+e^{\beta_0+\beta_1x_1+\cdots+\beta_mx_m}}
  =\frac{1}{1+e^{-(\beta_0+\beta_1x_1+\cdots+\beta_mx_m)}}.
 \end{align*}
+从图2的S形曲线可以看到，无论线性预测量 $\eta$ 取多小或多大的实数，经过反变换得到的概率 $P$ 始终平滑地落在 $(0,1)$ 之内，彻底避免了越界问题。
 \sourcepages{2}{10-12}
 \ctable{一般线性回归模型与Logistic回归模型}{\begin{tabular}{ll}\toprule
+模型名称&条件均数与自变量的关系\\\midrule
 一般线性回归模型&$\E(Y\mid\bm x)=\beta_0+\beta_1x_1+\cdots+\beta_mx_m$\\
 Logistic回归模型&$\ln\dfrac{P}{1-P}=\beta_0+\beta_1x_1+\cdots+\beta_mx_m,\quad P=P(Y=1\mid\bm x)$\\\bottomrule\end{tabular}}
-GLM是一般线性模型的推广、普遍化（generalized），由Nelder \& Wedderburn于1972年提出。
-\ctable{广义线性模型的组成}{\begin{tabular}{lll}\toprule
+
+对照上面两个方程不难发现，一般线性回归与Logistic回归在结构上是高度统一的——前者直接令条件均数 $\mu$ 等于线性组合，后者令条件均数的函数 $\logit(P)$ 等于线性组合。1972年，Nelder与Wedderburn将这一思想抽象推广，提出了\textbf{广义线性模型}（GLM，generalized 即普遍化、推广之意）。任何标准GLM均由以下三部分组成：
+\ctable{广义线性模型的三个组成部分}{\begin{tabular}{lll}\toprule
 随机（因变量）部分&系统（自变量）部分&连接函数\\
 random component&systematic component&link function\\\midrule
-$Y_i\mid\bm x_i$ 相互独立，均值 $\mu_i=\E(Y_i\mid\bm x_i)$&$\eta_i=\displaystyle\sum_{j=0}^m\beta_jx_{ij}=\bm x_i^\top\bm\beta$&$g(\mu_i)=\eta_i$\\\bottomrule\end{tabular}}
-一般线性回归模型中，$\eta=g(\mu)=\mu$；Logistic回归模型中，$\eta=g(\mu)=\logit(P)$。
-\begin{sikao}[0/1结局不宜直接采用线性回归]
-将$Y=0/1$直接作为\texttt{lm()}的因变量，称为线性概率模型。以下模拟说明其问题：$x$在$-3$至$3$之间取200个值，真实发生概率为$P=1/(1+e^{-2x})$。
-\par\noindent
-\begin{coursecode}{R}
-set.seed(10)
-x <- seq(-3,3,length=200); y <- rbinom(200,1,plogis(2*x))
-f <- lm(y~x)
-range(fitted(f))                      # 拟合“概率”的范围
-mean(fitted(f)<0 | fitted(f)>1)       # 落在[0,1]之外的比例
-\end{coursecode}
-\begin{routput}
-[1] -0.2302985  1.1902985
-[1] 0.3
-\end{routput}
-30\%的拟合值超出$[0,1]$，不能作为概率解释。此外，0/1变量的方差为$P(1-P)$，随均数而变化，不满足等方差假设；残差只能取两个值，也不服从正态分布。
+$Y_i\mid\bm x_i$ 相互独立，服从指数族，均值 $\mu_i=\E(Y_i\mid\bm x_i)$&$\eta_i=\displaystyle\sum_{j=0}^m\beta_jx_{ij}=\bm x_i^\top\bm\beta$&$g(\mu_i)=\eta_i$\\\bottomrule\end{tabular}}
+一般线性回归模型中，$\eta=g(\mu)=\mu$（恒等连接）；Logistic回归模型中，$\eta=g(\mu)=\logit(P)$（logit连接）。
 
-logit变换将$(0,1)$映射至整条实轴，线性预测量$\eta$取任意值时，经反变换得到的$P$均位于0与1之间；方差随均数变化这一特点则由二项分布直接纳入模型。广义线性模型的基本思路即在于此：根据资料的性质选择相应的分布与连接函数，而不对数据本身作强制变换。
+\begin{sikao}[为什么0/1结局不宜直接采用线性回归？]
+将 $Y=0/1$ 直接作为普通线性回归的因变量，在计量经济学中有时称为“线性概率模型”。为了直观感受它的缺陷，设想一个模拟试验：自变量 $x$ 在 $[-3,3]$ 之间均匀取 $200$ 个值，每个观测按真实概率 $P=1/(1+e^{-2x})$ 独立生成 $0/1$ 结局。若直接用普通最小二乘法对 $y$ 关于 $x$ 拟合直线，结果会出现三个无法回避的统计问题：
+\begin{enumerate}
+\item \textbf{拟合概率越界：}在该模拟中，直线给出的拟合值范围落在 $[-0.230,\,1.190]$，多达 $30\%$ 的样本点拟合值小于 $0$ 或大于 $1$，根本无法作为概率来解释。
+\item \textbf{方差不再齐性：}$0/1$ 随机变量的真实条件方差为 $\Var(Y\mid x)=P(1-P)$，在 $P=0.5$ 处最大（$0.25$），越接近 $0$ 或 $1$ 越小，天然随均数变化，违背线性回归的同方差假设，常规标准误不再准确。
+\item \textbf{残差非正态且效应失真：}对任意给定的 $x$，观测值只取 $0$ 或 $1$，残差也只能取两个离散值，绝不可能服从正态分布；同时直线强行假定“$x$ 每增加 $1$ 个单位，概率恒定改变 $\beta_1$”，忽略了概率在接近 $0$ 和 $1$ 时的自然饱和效应。
+\end{enumerate}
+广义线性模型一次性解决了上述所有矛盾：logit 变换把 $(0,1)$ 映射到整条实轴，保证任意线性预测量反变换回来的概率都严格落在 $(0,1)$ 内；方差随均数变化的特点则通过设定“二项分布”直接写进似然与权重中，无需对原始观测值作生硬变换。
 \end{sikao}
+总结起来，广义线性模型相对经典线性模型实现了两项核心拓展：
 \begin{itemize}
-\item 经典的线性模型要求因变量是连续性的，在GLM中因变量拓展到非连续性的资料，如服从二项分布、Poisson分布、负二项分布等。
-\item 经典的线性模型中，条件均值本身就是线性预测量，$\mu_i=\eta_i$；在GLM中，条件均值经连接函数变换后才等于线性预测量，$g(\mu_i)=\eta_i$。参数估计后的拟合值为 $\widehat\mu_i=g^{-1}(\bm x_i^\top\widehat{\bm\beta})$。
+\item \textbf{分布族的拓展：}经典线性模型要求因变量服从正态分布；GLM将因变量拓展到更广泛的指数散布族，涵盖二项分布、Poisson分布、Gamma分布、逆高斯分布等，从而能够自然处理分类与计数资料。
+\item \textbf{均值结构的拓展：}经典线性模型要求条件均值本身就是线性预测量（$\mu_i=\eta_i$）；GLM允许条件均值经单调可微的连接函数变换后再等于线性预测量，即 $g(\mu_i)=\eta_i$，估计出参数 $\widehat{\bm\beta}$ 后再经反变换得到条件均值的拟合值 $\widehat\mu_i=g^{-1}(\bm x_i^\top\widehat{\bm\beta})$。
 \end{itemize}
-本书区分四个量：响应 $Y_i$（随机变量，观测值记 $y_i$）；条件均值 $\mu_i=\E(Y_i\mid\bm x_i)$（总体量，未知）；线性预测量 $\eta_i=\bm x_i^\top\bm\beta$（由未知参数决定）；拟合值 $\widehat\mu_i$（由估计值 $\widehat{\bm\beta}$ 算出）。“$\mu=\widehat y$”的写法把总体条件均值与拟合值混为一谈，这里不再沿用。
+为了避免后续推导中概念混淆，本书严格区分四个量：\textbf{响应} $Y_i$（随机变量，实际观测值记为 $y_i$）；\textbf{条件均值} $\mu_i=\E(Y_i\mid\bm x_i)$（未知的总体参数）；\textbf{线性预测量} $\eta_i=\bm x_i^\top\bm\beta$（由未知回归系数决定的线性组合）；\textbf{拟合值} $\widehat\mu_i=g^{-1}(\bm x_i^\top\widehat{\bm\beta})$（由样本估计值 $\widehat{\bm\beta}$ 算出的条件均值估计）。有些资料把总体条件均值写作“$\mu=\widehat y$”，将总体量与样本拟合值混为一谈，本书不再沿用。
 \begin{derivation}{指数族表示与条件均值、方差}
 \dpart{假设}给定 $\bm x_i$ 时 $Y_1,\ldots,Y_n$ 条件独立，$Y_i$ 的密度（或概率函数）属于指数散布族
 \[
@@ -122,10 +130,19 @@ Poisson $P(\lambda)$&$\{0,1,2,\ldots\}$&$\lambda$&$\lambda$&$\log\lambda$&$\mu$&
 \item 二项、Poisson都是离散分布，取值包括端点0（及二项的 $n$），常写作开区间 $(0,n)$、$(0,\infty)$ 不准确；开区间描述的是均数 $\mu$ 的取值范围，即 $0<n\pi<n$、$\lambda>0$。
 \item 典型连接有计算上的便利（得分方程化为 $\bm X^\top(\bm y-\bm\mu)=\bm 0$，观测信息等于期望信息），但不是必须采用。例如二项资料也可用probit连接 $\Phi^{-1}(\pi)=\eta$ 或互补双对数连接 $\log\{-\log(1-\pi)\}=\eta$。
 \end{itemize}
-\textbf{logit与probit连接的比较}\quad 两者都把 $(0,1)$ 映射到整条实轴、关于 $\pi=0.5$ 对称。logit对应标准Logistic分布的分布函数（方差 $\pi^2/3$），probit对应标准正态分布函数，故在 $\pi$ 中段两者近似成比例：$\logit(\pi)\approx1.6\text{--}1.8\times\Phi^{-1}(\pi)$，系数也相应近似成比例。logit尾部稍重，且系数可解释为对数优势比（$\exp(\beta)$ 为OR，且在病例对照抽样下斜率不变）；probit系数没有OR解释，常对应潜在正态变量的阈值模型。拟合优度上两者通常差别很小。
+\textbf{二分类资料三种常用连接函数的比较}\quad 除最常用的 logit 连接外，二项分布资料还可以采用 probit 连接或互补双对数（cloglog）连接。下表对比三者的数学形式与适用特点：
+\ctable{二分类资料常用连接函数的比较}{\footnotesize\begin{tabularx}{\textwidth}{l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.3cm}X}\toprule
+连接函数&表达式 $g(\pi)=\eta$&对称性&效应量与适用特点\\\midrule
+logit（典型连接）&$\ln\dfrac{\pi}{1-\pi}$&关于 $\pi=0.5$ 对称&对应标准Logistic分布（方差 $\pi^2/3$）；$\exp(\beta)$ 为优势比 OR，且在病例对照抽样下斜率不变，医学研究首选\\\addlinespace
+probit&$\Phi^{-1}(\pi)$&关于 $\pi=0.5$ 对称&对应标准正态潜在阈值模型；中段近似满足 $\logit(\pi)\approx(1.6\text{--}1.8)\Phi^{-1}(\pi)$，系数无 OR 解释，常见于毒理与生物测定\\\addlinespace
+互补双对数（cloglog）&$\ln\{-\ln(1-\pi)\}$&非对称（左缓右陡）&对应极值分布；与连续时间比例风险模型在离散时间下的形式一致，$\exp(\beta)$ 可近似解释为风险比 HR\\\bottomrule\end{tabularx}}
+在概率处于中段时，logit 与 probit 的拟合优度通常几乎无差异，二者回归系数大致相差 $1.6\text{--}1.8$ 倍（因为标准 Logistic 分布的标准差 $\pi/\sqrt{3}\approx 1.81$）；但在流行病学与临床研究中，logit 连接因具有清晰的 OR 解释以及对病例对照抽样的不变性而成为绝对主流。
+
 \section{常用参数估计方法}
 \sourcepages{2}{18-19}
-从经典线性模型过渡到广义线性模型，参数估计方法也沿着一条清晰的脉络演进：普通最小二乘估计（LS）要求等方差；当方差不再齐性时，按方差倒数加权的加权最小二乘估计（WLS）更为合适；而在GLM中，分布非正态且方差依赖未知均数本身，需要借助极大似然估计（MLE），其数值求解又恰好回到了不断更新权重的迭代加权最小二乘（IRLS）。
+确定了模型的分布族与连接函数后，下一个核心问题是：如何从样本数据中把未知回归系数 $\bm\beta$ 估计出来？从经典线性模型过渡到广义线性模型，参数估计方法沿着一条清晰的逻辑脉络演进：普通最小二乘估计（OLS）假设各观测误差等方差；当方差不再齐性时，按方差倒数赋权的加权最小二乘估计（WLS）更为有效；而在广义线性模型中，结局分布不再是正态、且方差往往依赖未知的条件均数本身，需要借助更通用的\textbf{极大似然估计}（MLE），而其数值迭代求解（IRLS）又恰好回到了“每一步更新权重的加权最小二乘”。
+
+下面先按这条脉络依次介绍三种方法，再将其核心假设与适用情形汇总对照。
 \subsection{最小二乘估计}
 \sourcepages{2}{20-21}
 以体重与基础代谢的简单线性回归为例，最小二乘法的几何直觉很直接：在所有可能的直线中，寻找使各观测点到直线的竖直距离平方和最小的那一条。
@@ -386,95 +403,51 @@ L&=\left(\frac{e^{\alpha+\beta}}{1+e^{\alpha+\beta}}\right)^a
 \widehat\alpha=\ln\frac bd,\qquad \widehat\beta=\ln\frac{ad}{bc},\qquad
 \logit(P)=\alpha+\beta x=\ln\frac bd+\ln\frac{ad}{bc}\,x.
 \]
-以表6的数据验证。仅考虑休克$X_1$，将8行合并为四格表：休克者死亡27例、存活35例，未休克者死亡33例、存活105例。
-\par\noindent
-\begin{coursecode}{R}
-ami <- data.frame(x1=rep(c(0,1),each=4), x2=rep(rep(c(0,1),each=2),2), x3=rep(c(0,1),4),
-                  alive=c(35,34,17,19,17,6,6,6), dead=c(4,10,4,15,6,9,6,6))
-tab <- aggregate(cbind(dead,alive)~x1, data=ami, sum)   # 按休克合并
-a <- 27; c <- 35; b <- 33; d <- 105
-c(log(b/d), log(a*d/(b*c)))                              # 公式
-coef(glm(cbind(dead,alive)~x1, family=binomial, data=tab))   # 软件
-\end{coursecode}
-\begin{routput}
-[1] -1.1574528  0.8979416
-(Intercept)          x1 
- -1.1574528   0.8979416 
-\end{routput}
-公式与软件结果完全一致，$\OR=e^{0.898}=2.45$。第2章在模型中同时纳入$X_1$、$X_2$、$X_3$后，休克的OR为3.03。两个数值的含义不同：2.45为不考虑其他因素时休克者与未休克者死亡优势之比；3.03为心衰状况及抢救是否及时均相同条件下的比较。由单因素到多因素分析时系数的变化，表明其他因素在两组间分布不均衡，多因素模型的作用即在于处理这一问题。
-\section{软件实现}
+以表6的AMI抢救资料验证这一闭合解。若先只考察单一危险因素——抢救前是否发生休克（$X_1$），可将表6的8个协变量组合按 $X_1$ 合并为一个四格表：
+\ctable{表6按休克（$X_1$）合并后的四格表资料}{\begin{tabular}{lccc}\toprule
+结局&休克（$X_1=1$）&未休克（$X_1=0$）&合计\\\midrule
+死亡（$Y=1$）&$a=27$&$b=33$&60\\
+存活（$Y=0$）&$c=35$&$d=105$&140\\
+合计&62&138&200\\\bottomrule\end{tabular}}
+直接代入上述极大似然公式：
+\[
+\widehat\alpha=\ln\frac{b}{d}=\ln\frac{33}{105}=-1.1575,\qquad
+\widehat\beta=\ln\frac{ad}{bc}=\ln\frac{27\times105}{33\times35}=0.8979,
+\]
+相应的单因素优势比为 $\OR=e^{0.8979}=2.45$。由此可见，在只含单个二分类自变量的饱和四格表中，直接按四格表算出的对数 OR 与单因素 Logistic 回归的极大似然估计分毫不差。
+
+值得注意的是，下一节同时纳入休克（$X_1$）、心衰（$X_2$）与抢救是否及时（$X_3$）三个因素后，休克的调整 OR 变为 $3.03$。这两个数值回答的是不同问题：$2.45$ 是不考虑其他因素时，休克者与未休克者死亡优势的粗比值；$3.03$ 则是心衰状况及抢救是否及时均相同的条件下，休克者与未休克者的条件优势比。从单因素到多因素分析时系数发生变化，既反映其他因素在两组间分布不均衡（混杂），也包含第2章将讨论的 OR 不可折叠性。
+
+在结束本节前，将三种参数估计方法的核心要点汇总对照，便于理清它们之间的承接关系：
+\ctable{三种参数估计方法的比较}{\footnotesize\setlength{\tabcolsep}{3.5pt}\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.9cm}X}\toprule
+估计方法&优化目标&分布与方差要求&求解方式&核心性质与适用场景\\\midrule
+普通最小二乘（OLS）&最小化残差平方和 $\sum(y_i-\widehat y_i)^2$&无需正态（推断需正态）；要求等方差、独立&闭合矩阵解 $(\bm X^\top\bm X)^{-1}\bm X^\top\bm y$&同方差下为 BLUE；异方差时仍无偏但低效，常规 SE 有偏\\\addlinespace
+加权最小二乘（WLS）&最小化加权平方和 $\sum w_i(y_i-\widehat y_i)^2$&方差比例已知，$w_i\propto 1/V_i$&权重已知时有闭合解 $(\bm X^\top\bm W\bm X)^{-1}\bm X^\top\bm W\bm y$&异方差且方差结构已知时为 BLUE；权重含未知参数时需迭代\\\addlinespace
+极大似然估计（MLE / IRLS）&最大化对数似然 $\ell(\bm\beta)$&需明确概率分布族（指数族等）&一般无闭合解，用 IRLS 迭代求解&大样本下一致、渐近正态且方差达下界；正态同方差时与 OLS 一致\\\bottomrule\end{tabularx}}
+
+\section{多因素广义线性模型结果的结构与读法}
 \sourcepages{2}{46-50}
-\subsection{SPSS实现}
-\begin{itemize}
-\item Compare means：方差分析。
-\item General linear model。
-\item Regression：线性回归、Logistic回归。
-\item Survival：Cox回归。
-\end{itemize}
-\Needspace{10\baselineskip}
-\subsection{SAS实现}
-PROC ANOVA、PROC REG、PROC LOGISTIC、PROC GLM、PROC GENMOD、PROC PHREG。
-\par\noindent
-\begin{coursecode}{SAS}
-PROC GENMOD data = 数据名称;
-  CLASS 分类变量的名称;
-  MODEL 因变量 = 自变量 /
-    dist = normal (binomial, poisson)
-    link = identity (logit, log);
-Run;
-\end{coursecode}
-\par
-\subsection{STATA实现}
-\begin{enumerate}
-\item 导入数据。
-\item Statistics、Generalized Linear models（GLM）。
-\item Dependent Variables、Independent Variables。
-\item family和link：线性回归（family: Gaussian; link: Identity）、Logistic（family: binomial; link: logit）、泊松回归（family: poisson; link: log）。
-\item 提交。
-\end{enumerate}
-\subsection{R实现}
-\texttt{glm()} 函数。
-\Needspace{8\baselineskip}
-\par\noindent
-\begin{coursecode}{R}
-glm(formula, family=familyname(link=function), data= )
-glm(Y ~ X1+X2+X3, family=gaussian(link='identity'), data=mydata)
-glm(Y ~ X1+X2+X3, family=binomial(link='logit'), data=mydata)
-glm(Y ~ X1+X2+X3, family=poisson(link='log'), data=mydata)
-\end{coursecode}
-\par
-以表6的全部三个因素为例，\texttt{summary()}的输出如下，各部分的含义见后续各章。
-\par\noindent
-\begin{coursecode}{R}
-fit <- glm(cbind(dead,alive)~x1+x2+x3, family=binomial, data=ami)
-summary(fit)
-exp(cbind(OR=coef(fit), confint.default(fit)))   # OR及其Wald 95%CI
-\end{coursecode}
-\begin{routput}
-Coefficients:
-            Estimate Std. Error z value Pr(>|z|)    
-(Intercept)  -2.0858     0.3513  -5.938 2.88e-09 ***
-x1            1.1098     0.3485   3.185  0.00145 ** 
-x2            0.7028     0.3292   2.135  0.03275 *  
-x3            0.9751     0.3440   2.835  0.00458 ** 
-(Dispersion parameter for binomial family taken to be 1)
-    Null deviance: 24.4117  on 7  degrees of freedom
-Residual deviance:  2.6821  on 4  degrees of freedom
-AIC: 37.244
-Number of Fisher Scoring iterations: 3
+理解了分布族、连接函数与极大似然估计后，我们已经能够读懂一份标准广义线性模型的多因素分析结果。仍以表6的AMI抢救资料为例，将休克（$X_1$）、心衰（$X_2$）和抢救是否超过12小时（$X_3$）同时纳入二项分布、logit 连接的广义线性模型，采用极大似然法（Fisher scoring 迭代 3 次收敛）得到以下完整结果：
+\ctable{表6资料多因素Logistic回归（二项分布、logit连接）完整估计结果}{\begin{tabular}{lrrrrrl}\toprule
+变量&$\widehat\beta$&$\SE(\widehat\beta)$&$z$值&$P$值&OR&95\%CI\\\midrule
+截距（常数项）&$-2.0858$&0.3513&$-5.938$&$<0.001$&0.124&(0.062, 0.247)\\
+休克（$X_1$）&1.1098&0.3485&3.185&0.001&3.034&(1.532, 6.006)\\
+心衰（$X_2$）&0.7028&0.3292&2.135&0.033&2.019&(1.059, 3.850)\\
+抢救延迟（$X_3$）&0.9751&0.3440&2.835&0.005&2.651&(1.351, 5.203)\\\bottomrule\end{tabular}\par\smallskip\begin{minipage}{.92\linewidth}\footnotesize 注：二项分布散布参数固定为 $\phi=1$；零偏差（Null deviance）$=24.4117$（$\mathrm{df}=7$），剩余偏差（Residual deviance）$=2.6821$（$\mathrm{df}=4$），$\mathrm{AIC}=37.244$（按8个协变量组合的分组二项似然计算）；Fisher scoring 迭代 3 次收敛。\end{minipage}}
 
-               OR 2.5 % 97.5 %
-(Intercept) 0.124 0.062  0.247
-x1          3.034 1.532  6.006
-x2          2.019 1.059  3.850
-x3          2.651 1.351  5.203
-\end{routput}
-与线性回归的输出相比，有以下不同：检验统计量为$z$（Wald检验，基于大样本近似）；不报告$R^2$，而报告偏差（deviance）；\texttt{Dispersion parameter ... taken to be 1}表示二项分布的方差完全由均数决定，不另行估计；最后一行表明参数由迭代求得，本例迭代3次收敛。
+将这份广义线性模型结果与《应用线性回归》中熟悉的多重线性回归输出逐项对照，可以迅速抓住 GLM 结果解读的五个关键差异：
+\ctable{多重线性回归与广义线性模型输出结构的对照}{\footnotesize\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{4.3cm}X}\toprule
+比较项目&多重线性回归（正态、恒等连接）&广义线性模型（以二项/Poisson为例）\\\midrule
+参数估计方式&闭合公式一次求得 $(\bm X^\top\bm X)^{-1}\bm X^\top\bm y$&数值迭代求解（Fisher scoring / IRLS），需关注是否正常收敛\\\addlinespace
+单系数检验统计量&$t$ 统计量（正态误差下服从精确 $t_{n-p}$ 分布）&Wald $z$ 统计量或 Wald $\chi^2=z^2$（基于 MLE 大样本正态近似）\\\addlinespace
+散布（误差方差）参数&需从数据额外估计残差均方 $s^2=\mathrm{SSE}/(n-p)$&二项与Poisson分布默认固定为 $\phi=1$，方差完全由均数决定\\\addlinespace
+整体拟合评价指标&决定系数 $R^2$、校正 $R^2$ 与整体 $F$ 检验&零偏差、剩余偏差（Deviance）、似然比检验与 AIC/BIC\\\addlinespace
+系数与效应量解释&$\widehat\beta_j$ 直接对应原尺度上的条件均数差&$\widehat\beta_j$ 处于连接函数尺度，取指数 $e^{\widehat\beta_j}$ 转为 OR 或 RR/IRR\\\bottomrule\end{tabularx}}
+从表中的各项指标可以看出：在同时调整另外两个因素后，休克（$\OR=3.034$）、心衰（$\OR=2.019$）和抢救延迟（$\OR=2.651$）均显著增加了 AMI 患者的死亡优势；模型将零偏差从 $24.41$（$\mathrm{df}=7$）降至剩余偏差 $2.68$（$\mathrm{df}=4$），拟合相当充分。关于这些统计量的详细推导、假设检验与建模注意事项，将在第2章展开系统讲解。
 
-R公式用“\texttt{\textasciitilde}”连接响应与自变量（“\texttt{=}”是参数赋值，写成 \texttt{Y=X1+X2+X3} 会报错）；分布族名为 \texttt{gaussian}。二项资料可以是0/1向量，也可以用 \texttt{cbind(事件数, 非事件数)} 作响应。
 \section{思考与练习}
 \sourcepages{2}{51-54}
-为了研究有关糖尿病患者体内脂联素水平的影响因素，某医师测定了30名患者的体重指数BMI（$\mathrm{kg/m^2}$）、病程DY（年）、瘦素LEP（$\mathrm{ng/mL}$）、空腹血糖FPG（$\mathrm{mmol/L}$）及脂联素ADI（$\mathrm{ng/mL}$）水平，数据如表11所示（数据文件：glmdata1）。
+为了研究有关糖尿病患者体内脂联素水平的影响因素，某医师测定了30名患者的体重指数BMI（$\mathrm{kg/m^2}$）、病程DY（年）、瘦素LEP（$\mathrm{ng/mL}$）、空腹血糖FPG（$\mathrm{mmol/L}$）及脂联素ADI（$\mathrm{ng/mL}$）水平，数据如表11所示。
 \ctable{表11\quad 脂联素水平与相关因素的测量数据}{\begin{tabular}{rrrrr@{\qquad}rrrrr}\toprule
 \multicolumn{1}{c}{体重指数}&\multicolumn{1}{c}{病程}&\multicolumn{1}{c}{瘦素}&\multicolumn{1}{c}{空腹血糖}&\multicolumn{1}{c}{脂联素}&\multicolumn{1}{c}{体重指数}&\multicolumn{1}{c}{病程}&\multicolumn{1}{c}{瘦素}&\multicolumn{1}{c}{空腹血糖}&\multicolumn{1}{c}{脂联素}\\
 $X_1$&$X_2$&$X_3$&$X_4$&$Y$&$X_1$&$X_2$&$X_3$&$X_4$&$Y$\\\midrule
@@ -512,19 +485,21 @@ $X_1$&$X_2$&$X_3$&$X_4$&$Y$&$X_1$&$X_2$&$X_3$&$X_4$&$Y$\\\midrule
 \answer{(1) $P(Y=y)=\exp\{y\log\lambda-\lambda-\log y!\}$，故 $\theta=\log\lambda$，$b(\theta)=e^\theta$，$a(\phi)=1$。(2) $\E(Y)=b'(\theta)=e^\theta=\lambda$，$\Var(Y)=b''(\theta)=\lambda$，典型连接 $g(\mu)=\log\mu$。(3) 只要均值结构 $\log\mu=\bm x^\top\bm\beta$ 正确，$\widehat{\bm\beta}$ 仍一致（得分方程只依赖均值）；但模型方差低估了真实方差，常规标准误约偏小 $\sqrt2$ 倍，检验偏于宽松。可用准Poisson（以 $\widehat\phi$ 放大标准误）、稳健标准误或负二项模型（第7章）处理。}
 \section*{小结}
 \sourcepages{2}{56-57}
-广义线性模型的基本概念；常用的连接函数；常用的参数估计方法。
+本章建立了整门课程的统一理论底座：广义线性模型由\textbf{随机部分}（指数族分布与方差函数 $V(\mu)$）、\textbf{系统部分}（线性预测量 $\eta=\bm x^\top\bm\beta$）和\textbf{连接函数}（$g(\mu)=\eta$，作用于总体条件均值而非原始观测值）构成。选定分布与连接函数，就确定了预测值域、方差结构与回归系数的流行病学含义；参数估计则从同方差下的普通最小二乘、异方差下的加权最小二乘，自然演进到基于分布族的极大似然估计（数值上由迭代加权最小二乘实现）。带着这套框架进入后续各章，便能把 Logistic 回归、对数线性模型与计数回归视作同一思路的不同特例。
 
 \begin{fuxi}[复习题]
 \begin{enumerate}
-\item 写出广义线性模型的三个组成部分，并分别写出logistic回归与Poisson回归中的相应内容。\\
-\textit{答：随机部分（二项／Poisson分布）、系统部分$\eta=\bm x^\top\bm\beta$、连接函数（logit／log）。}
+\item 写出广义线性模型的三个组成部分，并分别写出Logistic回归与Poisson回归中的相应内容。\\
+\textit{答：随机部分（二项／Poisson分布）、系统部分 $\eta=\bm x^\top\bm\beta$、连接函数（logit／log）。}
+\item 说明连接函数作用的对象是条件均数 $\mu$ 还是观测值 $Y$，并举例说明混淆二者的后果。\\
+\textit{答：作用于总体条件均数 $\mu=\E(Y\mid\bm x)$。若直接对观测值取对数，当 $Y=0$（二分类未发生或零计数）时 $\ln Y$ 无定义，且 $\E(\ln Y)\ne\ln\E(Y)$。}
 \item 写出Poisson分布的方差函数，并说明其对方差齐性的意义。\\
 \textit{答：$V(\mu)=\mu$，方差随均数增大而增大，计数资料一般不满足方差齐性。}
-\item 四格表中$a=27$、$b=33$、$c=35$、$d=105$，计算logistic回归的$\widehat\beta$与截距。\\
+\item 四格表中 $a=27$、$b=33$、$c=35$、$d=105$，计算Logistic回归的 $\widehat\beta$ 与截距。\\
 \textit{答：$\widehat\beta=\ln(ad/bc)=0.898$，$\widehat\alpha=\ln(b/d)=-1.157$。}
-\item 比较正态线性模型中$\sigma^2$的极大似然估计与$s^2$。\\
-\textit{答：前者分母为$n$，有偏（偏小）；后者分母为$n-p$，无偏。}
+\item 比较正态线性模型中 $\sigma^2$ 的极大似然估计与 $s^2$。\\
+\textit{答：前者分母为 $n$，有偏（偏小）；后者分母为 $n-p$，无偏。}
 \item 说明Cox回归不属于标准广义线性模型的原因。\\
-\textit{答：其基线风险不作参数设定，采用部分似然估计，不具有“指数族分布加连接函数”的形式。}
+\textit{答：其基线风险 $h_0(t)$ 不作参数设定，采用部分似然估计，不具有“指数族分布加连接函数”的参数化形式。}
 \end{enumerate}
 \end{fuxi}
