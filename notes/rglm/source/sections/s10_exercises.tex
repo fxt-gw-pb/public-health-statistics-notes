@@ -1,0 +1,131 @@
+\section{往年作业与上机题：完整练习}
+\srcnote{脚本：\texttt{练习/作业1–4\_*.R}、\texttt{练习/上机题2019\_*.R}、\texttt{练习/上机题2020\_2021\_*.R}，均已在学习包内跑通。题目来自 2023 年四次作业（附评分标准）与 2019–2021 年上机考试；答案与总笔记习题部分的复算逐一核对。}
+
+这门课往年每讲一次作业，题型是“一道数据分析题 + 一篇文献阅读题”；期末为上机考试。下面只收数据分析部分，按“题目要求 → 关键代码 → 答案 → 评分要点与易错”整理。文献题请对照总笔记各章的案例讨论。
+
+\subsection{作业一：脂联素的多重线性回归与 GLM}
+\emph{30 名糖尿病患者的 BMI、病程 DY、瘦素 LEP、空腹血糖 FPG 与脂联素 ADI。(1) 如何定量描述脂联素与各因素的关系；(2) 哪些因素有统计学意义；(3) 影响最大的因素；(4) 如何评价拟合效果；(5) 用广义线性模型时如何定义分布与连接函数；(6) 可用哪些方法估计参数。}
+\begin{RCode}[作业一 · 关键代码]
+fit <- lm(ADI ~ BMI + DY + LEP + FPG, data = adi); summary(fit)
+b <- coef(fit)[-1]; b * sapply(adi[names(b)], sd) / sd(adi$ADI)     # 标准化系数
+c(R2 = summary(fit)$r.squared, R = sqrt(summary(fit)$r.squared), adjR2 = summary(fit)$adj.r.squared)
+shapiro.test(resid(fit)); lmtest::bptest(fit); lmtest::dwtest(fit)
+glm(ADI ~ BMI + DY + LEP + FPG, family = gaussian(link = "identity"), data = adi)
+\end{RCode}
+
+\begin{table}[htbp]
+\centering\small
+\caption{作业一的回归结果（$n=30$）}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+变量 & 系数 & 标准误 & $t$ & $P$ & 标准化系数\\
+\midrule
+BMI & $-1.030$ & 0.530 & $-1.94$ & 0.063 & $-0.343$\\
+DY & $-0.131$ & 0.211 & $-0.62$ & 0.540 & $-0.067$\\
+LEP & $-0.811$ & 0.253 & $-3.21$ & 0.004 & $-0.566$\\
+FPG & $-0.579$ & 0.447 & $-1.29$ & 0.208 & $-0.139$\\
+\bottomrule
+\end{tabular}
+\TableNote{$\widehat{\mathrm{ADI}}=58.199-1.030\,\mathrm{BMI}-0.131\,\mathrm{DY}-0.811\,\mathrm{LEP}-0.579\,\mathrm{FPG}$；$R^2=0.7312$，$R=0.8551$，调整 $R^2=0.6882$。}
+\end{table}
+
+只有瘦素有统计学意义，标准化系数的\textbf{绝对值}也以瘦素最大（0.566）。残差正态（Shapiro–Wilk $P=0.23$）、BP 异方差检验 $P=0.32$。用 GLM 时：脂联素是连续正值，可设正态分布 + 恒等连接（结果与 \Verb|lm()| 完全相同）；若残差显示方差随均数增大，可试 Gamma 分布 + log 连接（本例 AIC 179.8，小于正态的 189.5）。估计方法：最小二乘（满足 LINE 时为最优线性无偏）、加权最小二乘（权重取方差的倒数）、极大似然（正态时系数与 OLS 相同，$\sigma^2$ 的分母为 $n$）。
+
+\begin{notebox}[评分反馈里反复出现的问题]
+标准化系数是用来比较影响大小的，比较的是绝对值；偏回归系数的解释要带上“其他自变量不变时”；“K-S 检验 $P<0.001$ 说明 $Y$ 服从正态”这类说法把 $H_0$ 说反了。
+\end{notebox}
+
+\subsection{作业二：食管癌与饮酒的 Logistic 回归}
+\emph{按饮酒、年龄分层的食管癌病例对照频数资料。(1) 建立 Logistic 回归方程；(2) 解释回归系数；(3) 如何检验总体回归系数是否为 0；(4) 如何评价模型好坏。}
+\begin{RCode}[作业二 · 关键代码]
+fit <- glm(cancer ~ drink + age, family = binomial, data = eso, weights = n)
+null <- glm(cancer ~ 1, family = binomial, data = eso, weights = n)
+anova(null, fit, test = "LRT"); anova(null, fit, test = "Rao")
+car::linearHypothesis(fit, c("drink = 0", "age45-54 = 0", "age55-64 = 0", "age65+ = 0"))
+\end{RCode}
+\begin{ROut}
+  Resid. Df Resid. Dev Df Deviance  Pr(>Chi)
+1        15     989.49
+2        11     791.96  4   197.53 < 2.2e-16 ***
+  Res.Df Df  Chisq Pr(>Chisq)
+2     11  4 131.35  < 2.2e-16 ***
+2       11     791.96  4   197.53 183.47 < 2.2e-16 ***
+\end{ROut}
+方程 $\operatorname{logit}P=-2.1515-1.6803\,\mathrm{drink}+1.9719A_2+2.4871A_3+2.7409A_4$（系数表见第 2 章）。总体检验三种方法：似然比 $G=197.53$、联合 Wald $\chi^2=131.35$、比分 $\chi^2=183.47$，$df=4$，均 $P<0.001$；逐个系数的 Wald 检验不能代替联合检验。模型评价：分组资料偏差 $D=1.84$，$df=3$，$P=0.61$；McFadden 伪 $R^2=0.200$；展开为 975 人后 AIC 802、AUC 0.794。
+
+\begin{notebox}[一定要核对的编码]
+作业代码里 drink = 1 的那一组实际是日饮酒 0–79 g（与 R 自带 \Verb|esoph| 数据对照可确认，见第 2 章 §\ref{sec:esoph}）。按真实分组，调整年龄后日饮酒 $\ge$ 80 g 者的 OR 为 5.37，而不是 0.186。
+\end{notebox}
+
+\subsection{作业三：肺癌两种疗法的生存分析}
+\emph{40 例肺癌患者。(1) 绘制并比较两个治疗组的生存曲线；(2) 控制年龄、病程、病理类型后比较疗效；(3) 哪些因素影响存活时间；(4) 如何评价模型是否合适；(5) 疗效差别无统计学意义时如何理解。}
+
+关键结果已在第 7 章给出：log-rank $\chi^2=1.22$，$P=0.27$；多因素 Cox 中试验疗法 HR 0.541（0.244–1.203），$P=0.13$；腺癌相对鳞状癌 HR 5.38（1.61–17.96），但病理类型整体 $P=0.083$；\Verb|cox.zph()| 治疗项 $P=0.75$、全局 $P=0.42$；似然比、Wald、比分检验 9.96、10.28、11.23（$df=6$）；C 指数 0.638。
+
+\begin{resultbox}[第 (5) 问怎么答]
+调整后试验疗法的死亡风险点估计较低（HR 0.54），但 95\% CI 跨过 1，证据不足以说明两种疗法的疗效有差别；这\emph{不等于}“两种疗法等效”。可能的原因包括样本量小（40 例、37 个事件，检验效能有限）、估计不精确、残余混杂或真实差异较小。若要证明等效，需要预先设定等效界值并按等效性试验设计。
+\end{resultbox}
+
+\subsection{作业四：对数线性、Poisson 与负二项}
+三道题的完整结果分别在第 8 章（新生儿四维表）和第 9 章（就诊次数、校园犯罪）。要点：
+
+\begin{table}[htbp]
+\centering\small
+\caption{作业四的答案与往年答案中的问题}
+\begin{tabular}{@{}p{2.4cm}p{6.0cm}p{5.4cm}@{}}
+\toprule
+题目 & 答案 & 往年答案中的问题\\
+\midrule
+新生儿四维表 & 选定模型保留 12、13、14、23、24，$G^2=8.548$，$df=11$，$P=0.66$；Logistic：用药 OR 1.262，吸烟 1.254，$\ge35$ 岁 1.631 & 加入 34 的改善自由度应为 2 而非 1\\
+就诊次数 & 删零后 1049 人：$\log\mu=0.340-0.177\,\mathrm{income}+0.056\,\mathrm{reduced}-0.092\,\mathrm{freerepat}$ & 写成 $\operatorname{logit}$；$e^{0.056}$ 误为 1.507；删零的方法问题\\
+校园犯罪 & offset 写进公式；NB 趋于 Poisson 边界；地区整体 $G^2=85.18$，$df=3$ & offset 被传给了 \Verb|weights|\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{2019 年上机题}
+\emph{题 1：利用数据 1 分析 18 岁及以上母亲所产婴儿是否发生低出生体重的影响因素。题 2：利用数据 2 分析不同戒毒方式对复吸的影响。}
+
+题 1 见第 3 章 §\ref{sec:lowbwt}：完整记录 108 人、44 个事件，孕前体重、种族、吸烟有统计学意义（吸烟 OR 3.17）。题 2 见第 7 章：610 人、495 次复吸，长期方案 HR 0.775（0.649–0.927），$P=0.005$；PH 全局检验 $P=0.32$；C 指数 0.581。两题都要写清楚分析人数与缺失处理。
+
+\subsection{2020、2021 年上机题：冠心病数据}
+\emph{test.xls 为一项冠心病研究的基线数据。利用该数据分析影响冠心病死亡的危险因素，提交 R 程序。}
+
+数据的 Status 只有 Alive/Dead，\textbf{没有死亡原因}，无法识别“冠心病死亡”。往年答卷的做法是：只保留已确诊冠心病的 1449 人，以确诊到死亡（或随访结束）为时间，分析确诊后的\textbf{全因死亡}。存活者的随访时间按“基线后约 32 年随访结束”近似为 $32-(\mathrm{AgeCHDdiag}-\mathrm{AgeAtStart})$。
+\begin{RCode}[2020/2021 · 全因死亡的 Cox 模型]
+h <- subset(read.csv("data/framingham5209.csv", na.strings = c("", " ", "NA")), !is.na(AgeCHDdiag))
+h$event <- as.integer(h$Status == "Dead")
+h$followup <- ifelse(h$event == 1, h$AgeAtDeath - h$AgeCHDdiag, 32 - (h$AgeCHDdiag - h$AgeAtStart))
+f <- coxph(Surv(followup, event) ~ AgeCHDdiag + Sex + Weight_Status + Smoking_Status + BP_Status + Chol_Status, data = h)
+\end{RCode}
+\begin{ROut}
+     n events
+  1405    865
+                                exp(coef) lower .95 upper .95
+AgeCHDdiag                          1.065     1.057     1.074
+SexMale                             1.668     1.427     1.951
+Weight_StatusOverweight             0.885     0.744     1.053
+Weight_StatusUnderweight            1.978     1.225     3.196
+Smoking_StatusHeavy (16-25)         1.427     1.180     1.725
+...
+BP_StatusHigh                       1.769     1.323     2.366
+Chol_StatusHigh                     1.304     1.069     1.590
+> cox.zph(f)
+BP_Status       6.535  2 0.038
+GLOBAL         21.239 12 0.047
+\end{ROut}
+参照组为女性、正常体重、不吸烟、理想血压、适宜胆固醇。确诊年龄每大 1 岁 HR 1.065，男性 1.67，偏瘦 1.98，重度吸烟 1.43–1.64，高血压 1.77，高胆固醇 1.30。血压状态（$P=0.038$）和吸烟状态（$P=0.046$）的 PH 检验显著，可按血压分层（脚本末尾）或报告分时段的 HR。
+
+\begin{notebox}[这道题的答题要点]
+第一句先说明：数据没有死因，只能分析确诊冠心病者的全因死亡，不能称为“冠心病死亡”的危险因素；随访时间是近似构造的。往年答卷“偏瘦 HR = 1.31”与其表中 1.98 不符，BP 的 PH 检验显著也不能被全局检验掩盖。若要严格回答原题，需要死因信息，并按竞争风险处理其他死因。
+\end{notebox}
+
+\begin{resultbox}[上机考试的几条经验]
+\begin{enumerate}
+\item 先 \Verb|str()|、\Verb|summary()|、\Verb|colSums(is.na())| 看数据：结局编码、缺失、分类变量是否已是因子。
+\item 分类自变量用 \Verb|factor()| 并用 \Verb|relevel()| 指定参照组；多分类变量的作用用似然比做整体检验。
+\item 生存资料先核对事件列（1 = 事件），报告人数与事件数；Cox 模型一定做 \Verb|cox.zph()|。
+\item 计数资料先判断要不要 offset，再看过离散；offset 写进公式。
+\item 结论写到效应量（OR、HR、RR 及 95\% CI），不要只写“有统计学意义”。
+\end{enumerate}
+\end{resultbox}

@@ -1,0 +1,114 @@
+\section{多分类与有序 Logistic 回归}
+\srcnote{总笔记：第 3 章，例 3（三种组织学类型）、例 4（母亲文化程度与儿童智力）\quad 脚本：\texttt{scripts/05\_多分类与有序Logistic回归.R}\quad 数据：tumor\_type、iq\_mother}
+
+\subsection{无序多分类：nnet::multinom()}
+例 3 的结局是三种组织学类型。\Verb|multinom()| 以结局因子的第一个水平为参照类别，对其余每一类各估计一组系数：
+\begin{RCode}[R · 多项 Logistic]
+library(nnet)
+tm$type <- factor(tm$type, levels = c("泡状细胞癌", "鳞癌", "腺癌"))   # 参照：泡状细胞癌
+fm <- multinom(type ~ grade + stain, data = tm, weights = n, trace = FALSE)
+s <- summary(fm); z <- s$coefficients / s$standard.errors
+t(z^2); t(2 * pnorm(-abs(z))); exp(t(coef(fm)))
+\end{RCode}
+\begin{ROut}
+Coefficients:
+     (Intercept)     grade      stain
+鳞癌  -0.9825505 0.6280588 -0.6494282
+腺癌  -0.3460674 0.3454106 -0.6351615
+Std. Errors:
+     (Intercept)     grade     stain
+鳞癌   0.5707305 0.1798699 0.2832524
+腺癌   0.5413343 0.1728028 0.2724739
+Residual Deviance: 659.6105
+             鳞癌 腺癌                    鳞癌   腺癌                    鳞癌  腺癌
+(Intercept)  2.96 0.41   (Intercept) 0.0851 0.5226   (Intercept) 0.374 0.707
+grade       12.19 4.00   grade       0.0005 0.0456   grade       1.874 1.413
+stain        5.26 5.43   stain       0.0219 0.0197   stain       0.522 0.530
+\end{ROut}
+系数、标准误、Wald $\chi^2$、$P$ 与 RRR 与总笔记表 8 逐位一致（数据按总笔记更正为 26）。\Verb|multinom()| 的 \Verb|summary()| 不给 $P$ 值，要自己用 $z=b/\mathrm{SE}$ 算；\Verb|trace = FALSE| 关掉迭代信息。
+
+\begin{resultbox}[写法]
+染色结果相同时，分化程度每高 1 级，鳞癌相对泡状细胞癌的概率比乘以 1.874（$P<0.001$），腺癌相对泡状细胞癌乘以 1.413（$P=0.046$）。指数化后的系数是相对风险比（RRR，即两类概率之比的变化倍数），不是某一类概率本身的比值。
+\end{resultbox}
+
+一个自变量在两个方程里各有一个系数，整体检验它要 2 个自由度：
+\begin{RCode}[R · 分化程度的整体检验]
+fm0 <- multinom(type ~ stain, data = tm, weights = n, trace = FALSE)
+anova(fm0, fm)
+\end{RCode}
+\begin{ROut}
+          Model Resid. df Resid. Dev   Test    Df LR stat.     Pr(Chi)
+1         stain        32   672.9004
+2 grade + stain        30   659.6105 1 vs 2     2 13.28992 0.001300561
+\end{ROut}
+\Verb|predict(fm, newdata, type = "probs")| 给出每一类的预测概率，见图 \ref{fig:multicat}a。
+
+\subsection{有序多分类：MASS::polr()}
+例 4 的儿童智力分 4 个有序等级。结局必须先转成有序因子：
+\begin{RCode}[R · 累积 Logit 模型]
+library(MASS)
+iq$iq <- factor(iq$iq, ordered = TRUE)
+fo <- polr(iq ~ edu, data = iq, weights = n, Hess = TRUE)
+summary(fo); exp(coef(fo))
+\end{RCode}
+\begin{ROut}
+Coefficients:
+     Value Std. Error t value
+edu 0.6374     0.0934   6.824
+Intercepts:
+    Value    Std. Error t value
+1|2  -1.4579   0.1454   -10.0279
+2|3   1.2254   0.1358     9.0232
+3|4   3.5636   0.1935    18.4175
+Residual Deviance: 1873.039
+AIC: 1881.039
+     edu
+1.891496
+\end{ROut}
+与总笔记表 10 下注的全精度核算一致：$\hat\beta=0.6374$，三个阈值 $-1.4579$、$1.2254$、$3.5636$，偏差 1873.039。
+
+\begin{notebox}[polr 的参数化与符号]
+\Verb|polr()| 写的是 $\operatorname{logit}P(Y\le j)=\zeta_j-\beta x$，所以 $\beta>0$ 表示 $x$ 越大越倾向\emph{高}等级；总笔记写成 $\operatorname{logit}P(Y>j)=-\alpha_j+\beta x$，二者的 $\beta$ 相同，$\alpha_j$ 就是 $\zeta_j$。SPSS、SAS 的阈值符号可能相反，对照时要先看清参数化。\Verb|Hess = TRUE| 让 \Verb|summary()| 能给出标准误。
+\end{notebox}
+
+\begin{resultbox}[写法]
+母亲文化程度每提高一个等级，无论以哪一个智力等级为分界，儿童智力高于该分界的优势都乘以 1.89（95\% CI 由 $e^{0.6374\pm1.96\times0.0934}$ 得 1.58–2.27）。增加的是优势而不是概率。
+\end{resultbox}
+
+\subsection{比例优势假定}
+累积 Logit 模型假定各个分界点的斜率相同。最直观的检查：在每个分界点各做一次二分类 Logistic 回归，比较斜率。
+\begin{RCode}[R · 各切点的斜率]
+t(sapply(1:3, function(j) {
+  f <- glm(as.integer(as.integer(iq) > j) ~ edu, family = binomial, data = iq, weights = n)
+  c(切点 = j, 斜率 = unname(coef(f)[2]), SE = unname(sqrt(diag(vcov(f)))[2]))
+}))
+\end{RCode}
+\begin{ROut}
+     切点   斜率     SE
+[1,]    1 0.6309 0.1636
+[2,]    2 0.6279 0.1034
+[3,]    3 0.7197 0.1993
+\end{ROut}
+三个斜率 0.63、0.63、0.72，差别远小于各自的标准误，比例优势假定合理。正式检验可用 \Verb|brant::brant(fo)|（需另装 brant 包）；也可以把有序模型与参数更多的无序多项模型做似然比比较，本例 $G=0.149$，$df=2$，$P=0.93$。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig2_multicat.pdf}
+\caption{（a）染色阳性时，三种组织类型的预测概率随分化程度的变化（多项 Logistic）；（b）母亲文化程度不同时儿童智力四个等级的预测概率（累积 Logit），颜色由深到浅为等级 1–4}
+\label{fig:multicat}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{三种 Logistic 回归怎么选}
+\begin{tabular}{@{}p{2.8cm}p{3.8cm}p{3.6cm}p{3.6cm}@{}}
+\toprule
+结局 & 模型与函数 & 系数取指数 & 主要假定\\
+\midrule
+二分类 & \Verb|glm(family = binomial)| & OR & 观测独立\\
+无序多分类 & \Verb|nnet::multinom()| & RRR（相对参照类） & 无关选项独立\\
+有序多分类 & \Verb|MASS::polr()| & 累积 OR & 比例优势\\
+配对二分类 & \Verb|survival::clogit()| & OR & 匹配组内可比\\
+\bottomrule
+\end{tabular}
+\end{table}

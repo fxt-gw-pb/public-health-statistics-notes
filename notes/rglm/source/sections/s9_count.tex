@@ -1,0 +1,134 @@
+\section{计数资料：Poisson 回归与负二项回归}
+\srcnote{总笔记：第 7 章，湖北某工厂全死因死亡（人年）、59 名癫痫病人\quad 脚本：\texttt{scripts/09\_泊松回归与负二项回归.R}\quad 数据：factory\_deaths、epilepsy59、doctorvisits、campus10（往年作业四第 2、3 题）}
+
+\subsection{发生率模型：offset}
+因变量是死亡数，观察人年各组不同，比较的应是\emph{率}：$\log(\mu/n)=X\beta$，即 $\log\mu=\log n+X\beta$。$\log n$ 系数固定为 1，称为偏移量（offset）：
+\begin{RCode}[R · 工厂死亡资料]
+fa$age <- factor(fa$age, levels = c("<40", "40-49", "50-59", "60-69", ">=70"))
+fF <- glm(deaths ~ expose + age + offset(log(pyears)), family = poisson, data = fa)
+summary(fF)$coefficients
+exp(cbind(RR = coef(fF), confint.default(fF)))[-1, ]
+\end{RCode}
+\begin{ROut}
+             Estimate Std. Error    z value     Pr(>|z|)
+(Intercept) -7.390344  0.1468822 -50.314762 0.000000e+00
+expose       0.408598  0.1786668   2.286928 2.220003e-02
+age40-49     1.311045  0.1926906   6.803885 1.018349e-11
+age50-59     2.140100  0.2355851   9.084191 1.044727e-19
+age60-69     3.019526  0.3239462   9.321070 1.151729e-20
+age>=70      3.790156  0.5951517   6.368387 1.910264e-10
+            RR 2.5 % 97.5 %
+expose    1.50  1.06   2.14
+age40-49  3.71  2.54   5.41
+age50-59  8.50  5.36  13.49
+age60-69 20.48 10.85  38.65
+age>=70  44.26 13.79 142.11
+\end{ROut}
+与总笔记表 6 的更正值一致：调整年龄后，暴露组死亡率是非暴露组的 1.50 倍（1.06–2.14）。offset 要写在公式里（或用参数 \Verb|offset = log(pyears)|），\textbf{不能写成 weights}。
+
+\paragraph{拟合优度。}与对数线性模型一样，用偏差 $G^2$ 比较嵌套模型（脚本 §9.1 的 \Verb|gof()|）：
+\begin{ROut}
+           df      G2     P      X2
+常数        9 167.034 0.000 409.636
+年龄        5   7.810 0.167   6.269
+暴露        8 133.450 0.000 258.986
+暴露加年龄  4   2.475 0.649   1.542
+\end{ROut}
+与总笔记表 5 一致。年龄 + 暴露模型 $G^2=2.48$，$P=0.65$；与只含年龄的模型比，$\Delta G^2=5.34$，$df=1$，$P=0.021$。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig5_count.pdf}
+\caption{（a）工厂资料各年龄组的观察死亡率（点）与 Poisson 模型的拟合值（线），纵轴为对数尺度，观察率为 0 的格子未画出；（b）58 名癫痫病人的基线与治疗期发作次数（双对数尺度），线为负二项模型 D 在中位年龄下的拟合值}
+\label{fig:count}
+\end{figure}
+
+\subsection{过离散：Poisson、准 Poisson 与负二项}
+Poisson 分布要求方差等于均数。癫痫数据（剔除 47 号后 58 人）的 Pearson $\chi^2/df=1.98$，方差约为均数的 2 倍：
+\begin{RCode}[R · 三种计数模型]
+pD <- glm(y ~ trt + age + log(base), family = poisson, data = ep58)
+sum(residuals(pD, "pearson")^2) / df.residual(pD)          # 1.977
+qD <- glm(y ~ trt + age + log(base), family = quasipoisson, data = ep58)
+nD <- MASS::glm.nb(y ~ trt + age + log(base), data = ep58)
+\end{RCode}
+\begin{ROut}
+          Estimate Std. Error z value Pr(>|z|)    IRR
+Poisson    -0.3840     0.1085 -3.5390   0.0004 0.6811
+准Poisson  -0.3840     0.1526 -2.5169   0.0148 0.6811
+负二项     -0.4001     0.1497 -2.6728   0.0075 0.6702
+> c(theta = nD$theta, alpha = 1/nD$theta)
+    theta     alpha
+7.8115482 0.1280156
+\end{ROut}
+三种方法的点估计几乎相同，差别全在标准误：Poisson 低估标准误（0.1085），给出过于乐观的 $P=0.0004$；准 Poisson 把标准误放大 $\sqrt{1.98}$ 倍；负二项用 $\mathrm{Var}=\mu+\alpha\mu^2$ 的方差结构。\Verb|glm.nb()| 报告的 $\theta$ 是 $1/\alpha$，总笔记和 Stata 报告的是 $\alpha$（或 $\kappa$）$=1/7.81=0.128$。
+
+\begin{table}[htbp]
+\centering\small
+\caption{总笔记模型 C 与 D（58 人）}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+模型 & 截距 & Trt & Age & Base / log(Base) & $\alpha$ & $\log L$\\
+\midrule
+C（Base） & 0.4492 & $-0.3003$ & 0.0190 & 0.0276 & 0.2053 & $-146.717$\\
+D（log Base） & $-1.5978$ & $-0.4001$ & 0.0176 & 0.9303 & 0.1280 & $-143.217$\\
+\bottomrule
+\end{tabular}
+\TableNote{与总笔记一致。模型 D 的 $\log(\mathrm{Base})$ 系数 0.93 接近 1，发作次数大致与基线次数成比例，似然也更大。}
+\end{table}
+
+\subsection{过离散的似然比检验}
+$H_0:\alpha=0$ 位于参数空间的边界上，似然比统计量服从 $\frac12\chi^2_0+\frac12\chi^2_1$ 的混合分布，正确的 $P$ 值是按 $\chi^2_1$ 算出的一半：
+\begin{RCode}[R · 边界校正]
+LR <- 2 * (as.numeric(logLik(nD)) - as.numeric(logLik(pD)))
+c(LR = LR, P = pchisq(LR, 1, lower.tail = FALSE) / 2)
+\end{RCode}
+模型 C、D 的 LR 分别为 30.49 和 12.84（总笔记 30.50、12.74，差别来自 $\theta$ 的数值优化精度），$P<0.001$，宜用负二项回归。不剔除 47 号（59 人）时，模型 D 的治疗 IRR 为 0.727，$P=0.043$：是否剔除极端病例会改变结论，两种结果都应报告。
+
+\subsection{往年作业四第 2 题：就诊次数}
+\begin{RCode}[R · DoctorVisits]
+dv <- read.csv("data/doctorvisits.csv"); table(dv$visits)
+pos <- subset(dv, visits > 0)                      # 原题口径：删去 0 次，1049 人
+fp <- glm(visits ~ income + reduced + freerepat, family = poisson, data = pos)
+\end{RCode}
+\begin{ROut}
+   0    1    2    3    4    5    6    7    8    9
+4141  782  174   30   24    9   12   12    5    1
+             Estimate Std. Error z value Pr(>|z|)    IRR
+(Intercept)    0.3397     0.0605  5.6137   0.0000 1.4046
+income        -0.1768     0.0807 -2.1914   0.0284 0.8379
+reduced        0.0557     0.0045 12.3948   0.0000 1.0573
+freerepatyes  -0.0922     0.0595 -1.5499   0.1212 0.9119
+\end{ROut}
+与往年评分口径一致：减少活动的天数每增加 1 天，预期就诊次数乘以 1.057（往年答案写成 1.507 是笔误）。方程应写成 $\log\mu=0.340-0.177\,\mathrm{income}+\cdots$，不能写成 $\operatorname{logit}(\mathrm{visits})$。
+
+\begin{notebox}[删去 0 值不是标准做法]
+删掉不就诊的人之后，剩下的计数服从零截断分布，也丢掉了“是否就诊”的信息。分析全部 5190 人时，Pearson $\chi^2/df=1.33$，负二项模型的 AIC（6424）明显小于 Poisson（6736）。若只想分析就诊者，应考虑零截断模型；0 特别多时还可考虑零膨胀或 hurdle 模型（\Verb|pscl::zeroinfl()|、\Verb|pscl::hurdle()|）。
+\end{notebox}
+
+\subsection{往年作业四第 3 题：校园暴力犯罪}
+10 所高校的暴力犯罪数 nv，以在校人数（千人）为暴露量：
+\begin{RCode}[R · 正确的 offset 写法]
+fpc <- glm(nv ~ type + region + offset(log(enroll1000)), family = poisson, data = cp)
+anova(update(fpc, . ~ . - region), fpc, test = "LRT")
+glm.nb(nv ~ type + region + offset(log(enroll1000)), data = cp)   # 警告：iteration limit reached
+\end{RCode}
+\begin{ROut}
+            Estimate Std. Error z value Pr(>|z|)
+(Intercept)  -2.0373     0.5016 -4.0613   0.0000
+typeU         1.7428     0.4680  3.7241   0.0002
+regionSE      1.9426     0.2772  7.0090   0.0000
+regionSW     -2.3251     1.0216 -2.2760   0.0228
+regionW      -0.4230     0.2782 -1.5203   0.1284
+  Resid. Df Resid. Dev Df Deviance  Pr(>Chi)
+1         8    102.692
+2         5     17.512  3    85.18 < 2.2e-16 ***
+\end{ROut}
+负二项模型的 $\theta$ 一直增大、迭代不收敛：固定 $\theta$ 画剖面似然（练习脚本），对数似然随 $\theta$ 单调上升，最大值在 Poisson 边界。也就是说，在正确加入 offset 后，这 10 个数据点支持不了一个有限的负二项离散参数，只能报告 Poisson 边界解，并说明残差偏差 17.5（$df=5$）提示仍有未解释的变异、样本只有 10 所学校。
+
+\begin{notebox}[往年答案的 offset 错误]
+往年答案写的是 \Verb|glm.nb(nv ~ type + region, offset(log(enroll1000)), data = df)|。\Verb|glm.nb()| 的第二个位置参数是 \Verb|weights|，于是 offset 被当成了权重，得到的截距 0.511、type 2.567、SW $-3.472$ 等系数都不是率模型的结果。offset 一定要写进公式：\Verb|nv ~ type + region + offset(log(enroll1000))|。
+\end{notebox}
+
+\begin{resultbox}[计数模型怎么选]
+先看是率还是计数（需不需要 offset）；拟合 Poisson 后看 Pearson $\chi^2/df$ 与残差；过离散时用负二项（报告 $\alpha$ 或 $\theta$ 及边界校正的似然比检验），或用准 Poisson 修正标准误；0 特别多时考虑零膨胀模型。结果报告 IRR（或 RR）及其 95\% CI。
+\end{resultbox}

@@ -1,0 +1,143 @@
+\chapter{对数线性模型}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 6 章，例 1（宫颈癌三维表）、例 2（辛普森悖论）、表 5（5251 例新生儿）　脚本：\texttt{scripts/08\_对数线性模型.R}　数据：cervical、simpson、newborn（往年作业四第 1 题）
+\end{studysource}
+
+
+\section{列联表就是 Poisson 计数}
+对数线性模型把列联表每个格子的频数看作 Poisson 变量，$\log m_{ijk}=u+u_1+u_2+u_3+u_{12}+\cdots$。在 R 里就是因变量为频数的 Poisson \Verb|glm()|，数据整理成“每个格子一行”的长格式：
+\begin{rcode}[R · 宫颈癌数据]
+cv <- read.csv("data/cervical.csv", fileEncoding = "UTF-8")
+cv$income <- factor(cv$income, levels = c("中", "低", "高"))   # 参照水平放在第一个
+cv$parity <- factor(cv$parity, levels = c("少", "中", "多"))
+ftable(xtabs(n ~ race + income + parity, data = cv))
+\end{rcode}
+\begin{routput}
+                parity  少  中  多
+race     income
+白人     中             36  78  16
+         低             67 143  43
+         高              3   9  12
+有色人种 中             87  70  18
+         低             77  94  25
+         高             14   8  14
+\end{routput}
+
+\section{层次模型与偏差表}
+层次模型的公式写法：\Verb|a * b| 展开为 \Verb|a + b + a:b|，\Verb|(a + b + c)^2| 是全部两两交互。把九个层次模型放进一个列表一次拟合：
+\begin{rcode}[R · 九个层次模型]
+models <- list("1,2,3" = n ~ race + income + parity, "1,23" = n ~ race + income * parity,
+               "12,13,23" = n ~ (race + income + parity)^2, "123" = n ~ race * income * parity)  # 节选
+fits <- lapply(models, glm, family = poisson, data = cv)
+t(sapply(fits, function(f) c(df = df.residual(f), G2 = deviance(f),
+                             X2 = sum(residuals(f, "pearson")^2), AIC = AIC(f))))
+\end{rcode}
+\begin{routput}
+         df     G2  P_G2     X2  P_X2     AIC
+1,2,3    12 81.958 0.000 91.315 0.000 187.712
+1,23      8 46.006 0.000 44.617 0.000 159.759
+2,13     10 53.572 0.000 62.191 0.000 163.326
+3,12     10 65.623 0.000 73.451 0.000 175.377
+12,13     8 37.237 0.000 45.750 0.000 150.991
+12,23     6 29.670 0.000 29.019 0.000 147.424
+13,23     6 17.620 0.007 17.289 0.008 135.373
+12,13,23  4  3.219 0.522  3.146 0.534 124.973
+123       0  0.000    NA  0.000    NA 129.754
+\end{routput}
+与总笔记表 2、表 3 逐位一致（变量 1 肤色、2 收入、3 分娩次数）。偏差 $G^2$ 就是似然比卡方，\Verb|residuals(type = "pearson")| 的平方和是 Pearson 卡方，残差自由度是格子数减参数个数。两两关联模型 $G^2=3.22$、$P=0.52$ 可以接受，而任何一个缺了某对交互的模型都被拒绝。
+
+\paragraph{逐项删除交互。}\Verb|drop1(m2, test = "LRT")| 一步给出从两两关联模型分别删去每个交互项的似然比检验：删肤色×收入 $\Delta G^2=14.40$（$df=2$），删肤色×分娩 26.45（$df=2$），删收入×分娩 34.02（$df=4$），$P$ 都小于 0.001，三对关联都不能省略。\Verb|MASS::loglm()| 是另一种写法，输出直接是 $G^2$ 与 Pearson $\chi^2$。
+
+\section{参数、期望频数与残差}
+\begin{rcode}[R · 两两关联模型的参数]
+round(summary(m2)$coefficients, 3)
+\end{rcode}
+\begin{routput}
+                      Estimate Std. Error z value Pr(>|z|)
+(Intercept)              3.660      0.138  26.570    0.000
+race有色人种             0.773      0.152   5.075    0.000
+income低                 0.475      0.157   3.025    0.002
+income高                -2.121      0.337  -6.292    0.000
+parity中                 0.647      0.158   4.103    0.000
+parity多                -0.829      0.231  -3.589    0.000
+race有色人种:income低   -0.507      0.153  -3.320    0.001
+race有色人种:income高    0.201      0.300   0.670    0.503
+race有色人种:parity中   -0.777      0.160  -4.852    0.000
+race有色人种:parity多   -0.768      0.223  -3.444    0.001
+income低:parity中        0.217      0.165   1.315    0.189
+income高:parity中       -0.149      0.368  -0.404    0.686
+income低:parity多        0.440      0.246   1.788    0.074
+income高:parity多        1.747      0.371   4.703    0.000
+\end{routput}
+参照水平为白人、中收入、分娩少，与总笔记更正后的参数表一致。两变量交互项取指数是\textbf{条件 OR}：例如 $e^{-0.768}=0.46$，表示在收入相同的条件下，有色人种多次分娩（相对少次）的优势是白人的 0.46 倍。\Verb|fitted()| 给期望频数，\Verb|rstandard(m2, type = "pearson")| 给调整残差，用 \Verb|ftable(xtabs(...))| 排回三维表的样子即可（脚本 §8.3）。
+
+\section{辛普森悖论：Logistic 与对数线性模型对照}
+\begin{rcode}[R · 癌症数据]
+prop.table(xtabs(n ~ B + A + C, data = sp), c(1, 3))[, "存活", ]   # 分层存活率
+prop.table(xtabs(n ~ B + A, data = sp), 1)[, "存活"]               # 合并存活率
+crude <- glm(cbind(alive, dead) ~ B, family = binomial, data = w)
+adj   <- glm(cbind(alive, dead) ~ B + C, family = binomial, data = w)
+ll    <- glm(n ~ (A + B + C)^2, family = poisson, data = sp)
+\end{rcode}
+\begin{routput}
+        C
+B        重症 非重症
+  常规   0.05   0.50
+  新疗法 0.10   0.95
+     常规    新疗法
+0.4590909 0.1084158
+         B新疗法
+未调整   -1.9430     NA
+调整病情  1.2207 3.4055
+对数线性  1.2207 3.4055
+\end{routput}
+分层看，新疗法在重症、非重症中存活率都更高；合并后反而低得多，因为新疗法几乎都用在了重症患者身上。不调整病情的 Logistic 系数为 $-1.943$，调整后为 $+1.221$（OR 3.39）。含全部二阶项的对数线性模型 $(AB,AC,BC)$ 中，$A$ 与 $B$、$C$ 的交互项恰好等于以 $A$ 为结局的 Logistic 回归系数，与总笔记的表一致。
+
+\section{往年作业四第 1 题：新生儿四维表}
+5251 例新生儿按孕妇年龄（3 组）、吸烟、孕前服药和新生儿情况分类。
+\begin{rcode}[R · 层次模型与对应的 Logistic]
+cand <- list(主效应 = Freq ~ newborn + drug + smoke + age,
+             全部两两 = Freq ~ (newborn + drug + smoke + age)^2,
+             全部三阶 = Freq ~ (newborn + drug + smoke + age)^3,
+             选定模型 = Freq ~ newborn * (drug + smoke + age) + drug * (smoke + age))
+fl <- glm(cbind(Freq.1, Freq.0) ~ drug + smoke + age, family = binomial, data = nbw)
+\end{rcode}
+\begin{routput}
+         df      G2     P
+主效应   18 107.051 0.000
+全部两两  9   6.884 0.649
+全部三阶  2   2.299 0.317
+选定模型 11   8.548 0.664
+            Estimate Std. Error z value Pr(>|z|)
+(Intercept)   -1.791      0.066 -27.038    0.000
+drug1          0.233      0.073   3.174    0.002
+smoke1         0.227      0.086   2.646    0.008
+age2           0.095      0.080   1.188    0.235
+age3           0.489      0.119   4.124    0.000
+\end{routput}
+选定模型保留新生儿情况与用药、吸烟、年龄的关联，以及用药与吸烟、年龄的关联（$G^2=8.548$，$df=11$，$P=0.66$）；再加吸烟×年龄 $\Delta G^2=1.66$，$df=2$，$P=0.44$，不必要。以新生儿情况为结局的 Logistic 回归：孕前服药 OR 1.262（1.093–1.457），吸烟 OR 1.254（1.061–1.483），年龄 $\ge35$ 岁 OR 1.631（1.293–2.058）。
+
+
+\begin{studyexplain}
+\textbf{对数线性模型何时等价于 Logistic 回归}
+
+
+选定的对数线性模型中 newborn:smoke 的系数是 0.230，与 Logistic 的 0.227 略有不同，因为它没有包含自变量之间的全部交互（缺 smoke:age 和三阶项）。把自变量的全部交互 \Verb|drug * smoke * age| 放进对数线性模型后，含 newborn 的交互项与 Logistic 系数完全相同（0.2329、0.2266、0.095、0.4893），偏差也相同（3.838，$df=7$）。也就是说，Logistic 回归相当于“把自变量之间的联合分布全部拟合饱和”的对数线性模型。
+
+\end{studyexplain}
+
+
+
+\tbltitle{表 8　对数线性模型的 R 写法速查}
+\begin{tabular}{p{4.0cm}p{9.8cm}}
+\toprule
+任务 & 写法\\
+\midrule
+拟合 & \Verb|glm(频数 ~ 公式, family = poisson, data = 长格式)|；或 \Verb|MASS::loglm(频数 ~ 公式, data)|\\
+$G^2$ 与 Pearson $\chi^2$ & \Verb|deviance(fit)|、\Verb|sum(residuals(fit, "pearson")^2)|；\Verb|df.residual(fit)|\\
+逐项删除 & \Verb|drop1(fit, test = "LRT")|；嵌套比较 \Verb|anova(小, 大, test = "LRT")|\\
+期望频数与残差 & \Verb|fitted(fit)|；\Verb|rstandard(fit, type = "pearson")|（调整残差）\\
+排成多维表 & \Verb|ftable(xtabs(值 ~ a + b + c, data))|\\
+\bottomrule
+\end{tabular}

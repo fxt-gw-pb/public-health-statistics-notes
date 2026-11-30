@@ -1,0 +1,129 @@
+\section{Logistic 回归的模型评价与变量筛选}
+\srcnote{总笔记：第 2 章“拟合优度与模型评价”、第 3 章“Logistic 回归的正确应用”\quad 脚本：\texttt{scripts/03\_Logistic模型评价与变量筛选.R}\quad 数据：ami200、lowbwt189（2019 年上机题数据 1）}
+
+\subsection{分组资料：偏差与 Pearson χ²}
+\begin{RCode}[R · 拟合优度]
+fg <- glm(cbind(dead, alive) ~ x1 + x2 + x3, family = binomial, data = grp)
+D <- deviance(fg); df <- df.residual(fg); c(D = D, df = df, P = pchisq(D, df, lower.tail = FALSE))
+X2 <- sum(residuals(fg, type = "pearson")^2); c(X2 = X2, P = pchisq(X2, df, lower.tail = FALSE))
+\end{RCode}
+\begin{ROut}
+        D        df         P
+2.6820983 4.0000000 0.6123508
+       X2         P
+2.7709219 0.5968625
+\end{ROut}
+8 个协变量组合、4 个参数，自由度为 4。$D=2.68$、$\chi^2=2.77$，$P$ 约 0.6，未见模型与资料有系统偏离，与总笔记一致。这两个检验只适用于\textbf{分组资料}且每组例数较多的情形；个体 0/1 资料的偏差（222.62，$df=196$）不服从 $\chi^2$ 分布，不能这样用。
+
+\subsection{Hosmer–Lemeshow 检验}
+个体资料、尤其含连续自变量时，用 \Verb|ResourceSelection::hoslem.test(y, fitted(fit), g = 10)|：按预测概率分成 10 组，比较各组的观察与期望事件数。AMI 数据只有 8 个不同的预测值，分不出 10 组，函数会警告并给出 \Verb|NaN|；这种情况直接用上一节的偏差检验。低出生体重的例子见 §\ref{sec:lowbwt}。
+
+\subsection{伪 R²、信息准则、区分度与校准}
+\begin{RCode}[R · 伪 R² 与 ROC]
+c(McFadden = 1 - ll1 / ll0, CoxSnell = 1 - exp(2 * (ll0 - ll1) / n),
+  Nagelkerke = (1 - exp(2 * (ll0 - ll1) / n)) / (1 - exp(2 * ll0 / n)))
+library(pROC); r <- roc(d$y, fitted(fi), quiet = TRUE); auc(r); ci.auc(r)
+coords(r, "best", ret = c("threshold", "sensitivity", "specificity"))
+\end{RCode}
+\begin{ROut}
+  McFadden   CoxSnell Nagelkerke
+0.08892981 0.10295397 0.14597607
+Area under the curve: 0.7071
+95% CI: 0.6302-0.784 (DeLong)
+  threshold sensitivity specificity
+1 0.3365473         0.6   0.7357143
+\end{ROut}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Logistic 模型的评价指标}
+\begin{tabular}{@{}p{2.6cm}p{5.2cm}p{6.0cm}@{}}
+\toprule
+方面 & 指标与写法 & 说明\\
+\midrule
+整体拟合 & 偏差、Pearson $\chi^2$（分组资料）；Hosmer–Lemeshow & $P>0.05$ 只说明未见偏离\\
+相对比较 & \Verb|AIC()|、\Verb|BIC()|、嵌套模型似然比 & 同一数据、同一格式下比较\\
+解释程度 & McFadden、Cox–Snell、Nagelkerke 伪 $R^2$ & 数值普遍偏小，不能与线性回归的 $R^2$ 比\\
+区分度 & AUC（C 统计量）\Verb|pROC::auc()| & 0.5 无区分，0.7–0.8 可接受\\
+校准 & 按预测概率分组，比较预测与观察 & 图 \ref{fig:logistic}a\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_logistic.pdf}
+\caption{（a）AMI 资料 8 个协变量组合的预测概率与观察比例，点的大小代表例数，竖线为预测值 ±1.96 倍二项标准误；（b）低出生体重模型的 ROC 曲线}
+\label{fig:logistic}
+\end{figure}
+
+\subsection{2019 年上机题：低出生体重}
+\label{sec:lowbwt}
+题目要求分析 18 岁及以上母亲所产婴儿是否发生低出生体重（low）的影响因素。数据的 low 有 78 个缺失，而 bwt（出生体重）是完整的：
+\begin{RCode}[R · 数据准备与模型]
+lb <- subset(read.csv("data/lowbwt189.csv"), age >= 18)       # 183 人
+lb$race <- factor(lb$race, labels = c("white", "black", "other"))
+cc <- na.omit(lb[, c("low", "age", "lwt", "race", "smoke", "ptl", "ht", "ui", "ftv")])
+nrow(cc); sum(cc$low)                                          # 108 人、44 个事件
+fl <- glm(low ~ age + lwt + race + smoke + ptl + ht + ui + ftv, family = binomial, data = cc)
+\end{RCode}
+\begin{ROut}
+            Estimate Std. Error z value Pr(>|z|)
+(Intercept)  -0.5091     1.8767 -0.2712   0.7862
+age           0.0432     0.0572  0.7558   0.4497
+lwt          -0.0183     0.0093 -1.9777   0.0480
+raceblack     1.8377     0.7209  2.5490   0.0108
+raceother     1.1117     0.5606  1.9830   0.0474
+smoke         1.1530     0.5587  2.0638   0.0390
+ptl          -0.0574     0.3916 -0.1465   0.8835
+ht            1.2966     0.9094  1.4258   0.1539
+ui            1.1886     0.6218  1.9117   0.0559
+ftv           0.1642     0.2529  0.6494   0.5161
+> hoslem.test(cc$low, fitted(fl), g = 10)
+X-squared = 3.8636, df = 8, p-value = 0.8692
+> auc(roc(cc$low, fitted(fl), quiet = TRUE))
+Area under the curve: 0.766
+\end{ROut}
+母亲孕前体重越低、黑人与其他种族（相对白人）、孕期吸烟（OR 3.17，95\% CI 1.06–9.47）与低出生体重有关，与总笔记该题的复算一致。HL 检验 $P=0.87$，AUC 0.766。
+
+\begin{notebox}[两个陷阱]
+其一，\textbf{不要用 bwt 去推填 low}：bwt 定义了结局，用它补缺失等于把结局信息塞回结局，bwt 也不能作为自变量。其二，缺失比例高达 41\%，完整记录分析可能有选择偏倚，报告时要说明分析人数和事件数（108 人、44 例）。
+\end{notebox}
+
+\subsection{残差、影响点与共线性}
+\begin{RCode}[R · 诊断]
+car::vif(fl)                                         # 分类变量给出 GVIF
+plot(rstandard(fl)); abline(h = c(-2, 2), lty = 2)   # 标准化偏差残差
+which(apply(influence.measures(fl)$is.inf, 1, any))  # 被标为影响点的观测
+head(sort(cooks.distance(fl), decreasing = TRUE), 3)
+\end{RCode}
+本例 GVIF 都在 1.1–1.7，没有共线性问题；Cook 距离最大的 3 个观测（原行号 131、79、189）也都小于 0.1。
+
+\subsection{变量筛选}
+\begin{RCode}[R · 逐步法与似然比]
+null <- glm(low ~ 1, family = binomial, data = cc)
+sel <- step(null, scope = formula(fl), direction = "both", trace = 0); formula(sel)
+drop1(fl, test = "LRT")
+anova(sel, fl, test = "LRT")
+\end{RCode}
+\begin{ROut}
+low ~ ui + race + smoke + lwt + ht
+       Df Deviance    AIC    LRT Pr(>Chi)
+<none>      122.78 142.78
+age     1   123.33 141.33 0.5510 0.457927
+lwt     1   127.01 145.01 4.2321 0.039665 *
+race    2   132.12 148.12 9.3440 0.009354 **
+smoke   1   127.31 145.31 4.5282 0.033340 *
+ptl     1   122.80 140.80 0.0215 0.883556
+ht      1   124.82 142.82 2.0457 0.152640
+ui      1   126.61 144.61 3.8296 0.050356 .
+ftv     1   123.20 141.20 0.4218 0.516063
+  Resid. Df Resid. Dev Df Deviance Pr(>Chi)
+1       101     123.68
+2        98     122.78  3  0.89719   0.8261
+\end{ROut}
+\Verb|step()| 按 AIC 选出 5 个变量（AIC 从 142.78 降到 137.68），被删的 age、ptl、ftv 整体检验 $P=0.83$。\Verb|drop1(test = "LRT")| 对多分类变量（race）给出整体的 2 自由度检验，比看单个哑变量的 Wald $P$ 更合适。
+
+\begin{notebox}[逐步法的局限]
+逐步法得到的模型、$P$ 值和置信区间都没有考虑“筛选”这一步，在小样本里很不稳定，换一个样本可能选出完全不同的变量。研究关心的暴露因素和公认的混杂因素应强制保留在模型里，逐步法只用于探索。
+\end{notebox}

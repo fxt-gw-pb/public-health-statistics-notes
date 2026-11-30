@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Bring the R practice notes (应用线性回归_R实操) into notes/rcode/ for import_notes.py.
+"""Bring an R practice kit into notes/<course>/ for import_notes.py.
 
-Usage:  python3 scripts/prepare_rcode.py /path/to/应用线性回归_R实操
+Usage:  python3 scripts/prepare_rcode.py [--course rcode|rmulti|rglm] /path/to/kit
+
+  rcode   应用线性回归_R实操 (default)
+  rmulti  应用多元分析_R实操
+  rglm    广义线性模型_R实操
 
 The R notes are written for the einfart/pku-notes LaTeX template (RCode/ROut code
 boxes, tcolorbox note boxes, siunitx tables, longtable).  This script
-  1. copies the original LaTeX sources to notes/rcode/source/ (kept for reference),
+  1. copies the original LaTeX sources to notes/<course>/source/ (kept for reference),
   2. rewrites each chapter into the subset of LaTeX that import_notes.py already
      understands (rcode/routput blocks, study* boxes, plain tabular, \\figtitle),
-  3. writes notes/rcode/references.json from the source labels,
-  4. renders the vector figures to PNG in notes/rcode/assets/,
-  5. publishes the PDF (public/pdfs/rcode.pdf) and the complete R learning kit
-     (public/downloads/rcode-kit.zip).
+  3. writes notes/<course>/references.json from the source labels,
+  4. renders the vector figures to PNG in notes/<course>/assets/,
+  5. publishes the PDF (public/pdfs/<course>.pdf) and the complete R learning kit
+     (public/downloads/<course>-kit.zip).
 Run import_notes.py afterwards.  Needs Poppler (pdftoppm) for step 4.
 """
 from pathlib import Path
@@ -23,12 +27,31 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTES = ROOT / 'notes' / 'rcode'
-ENTRY = '应用线性回归R实操笔记_1119'
-KIT_NAME = '应用线性回归_R实操'
-# Chapter files in reading order: (source sections, output stem). Chapter 0 is the guide.
-CHAPTERS = [(['s0_abstract', 's0_guide'], 'lec0')] + [([f's{n}_{name}'], f'lec{n}') for n, name in enumerate(
-    ['workflow', 'mlr', 'selection', 'diagnostics', 'ridge', 'glm', 'ancova', 'rm', 'homework'], 1)] + [(['sA_appendix'], 'appendix')]
+
+
+def _chapters(names):
+    """Chapter 0 is the abstract plus the guide; then one source section per chapter; then the appendix."""
+    return [(['s0_abstract', 's0_guide'], 'lec0')] + \
+        [([name], f'lec{n}') for n, name in enumerate(names, 1)] + [(['sA_appendix'], 'appendix')]
+
+
+# Chapter files in reading order: (source sections, output stem).
+KITS = {
+    'rcode': dict(entry='应用线性回归R实操笔记_1119', kit='应用线性回归_R实操', chapters=_chapters(
+        [f's{n}_{name}' for n, name in enumerate(
+            ['workflow', 'mlr', 'selection', 'diagnostics', 'ridge', 'glm', 'ancova', 'rm', 'homework'], 1)])),
+    'rmulti': dict(entry='应用多元分析R实操笔记_1129', kit='应用多元分析_R实操', chapters=_chapters(
+        ['s1_matrix', 's2_pca', 's3_pcaapp', 's4_fa', 's5_rotation', 's6_hclust', 's7_kmeans',
+         's8_discrim', 's9_bayes', 's10_exercises'])),
+    'rglm': dict(entry='广义线性模型R实操笔记_1129', kit='广义线性模型_R实操', chapters=_chapters(
+        ['s1_glm', 's2_logistic', 's3_eval', 's4_clogit', 's5_multicat', 's6_survival', 's7_cox',
+         's8_loglinear', 's9_count', 's10_exercises'])),
+}
+COURSE = 'rcode'
+NOTES = ROOT / 'notes' / COURSE
+ENTRY = KITS[COURSE]['entry']
+KIT_NAME = KITS[COURSE]['kit']
+CHAPTERS = KITS[COURSE]['chapters']
 SKIP_IN_ZIP = {'.DS_Store', '__pycache__', 'build', 'output', '.Rhistory', '.Rproj.user'}
 
 
@@ -257,9 +280,15 @@ def build_zip(kit, target):
 
 
 def main():
-    if len(sys.argv) != 2:
+    global COURSE, NOTES, ENTRY, KIT_NAME, CHAPTERS
+    args = sys.argv[1:]
+    if len(args) == 3 and args[0] == '--course' and args[1] in KITS:
+        COURSE, args = args[1], args[2:]
+    if len(args) != 1:
         raise SystemExit(__doc__)
-    kit = Path(sys.argv[1]).expanduser().resolve()
+    cfg = KITS[COURSE]
+    NOTES, ENTRY, KIT_NAME, CHAPTERS = ROOT / 'notes' / COURSE, cfg['entry'], cfg['kit'], cfg['chapters']
+    kit = Path(args[0]).expanduser().resolve()
     notes_dir = kit / '笔记'
     if not (notes_dir / f'{ENTRY}.pdf').is_file():
         raise SystemExit(f'Not an R learning kit (missing 笔记/{ENTRY}.pdf): {kit}')
@@ -295,9 +324,9 @@ def main():
     # 4. Figures
     render_figures(kit)
     # 5. Downloads
-    shutil.copy2(notes_dir / f'{ENTRY}.pdf', ROOT / 'public' / 'pdfs' / 'rcode.pdf')
-    size = build_zip(kit, ROOT / 'public' / 'downloads' / 'rcode-kit.zip')
-    print(f'rcode: {len(CHAPTERS)} documents, {num.figure} figures, {num.table} tables, '
+    shutil.copy2(notes_dir / f'{ENTRY}.pdf', ROOT / 'public' / 'pdfs' / f'{COURSE}.pdf')
+    size = build_zip(kit, ROOT / 'public' / 'downloads' / f'{COURSE}-kit.zip')
+    print(f'{COURSE}: {len(CHAPTERS)} documents, {num.figure} figures, {num.table} tables, '
           f'{len(labels)} labels, kit {size / 1e6:.1f} MB')
 
 

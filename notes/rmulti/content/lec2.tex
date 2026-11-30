@@ -1,0 +1,184 @@
+\chapter{主成分分析：算法、输出与保留个数}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 1 章 第 1–5 节，例 1–3　往年课堂代码：主成分分析应用1.R　脚本：\texttt{scripts/02\_主成分分析.R}　数据：iq10、lung29（29 名 13 岁男童）、score18（18 名学生语文数学）、body28
+\end{studysource}
+
+
+\section{三种算法：eigen()、prcomp()、princomp()}
+主成分就是协方差阵（或相关阵）的特征向量，R 里有三种等价的算法。以总笔记例 1 的六项智力得分为例：
+\begin{rcode}[R · 直接特征分解]
+eS <- eigen(cov(X)); eR <- eigen(cor(X))
+pve <- function(ev) rbind(sd = sqrt(ev), lambda = ev, prop = ev / sum(ev), cum = cumsum(ev) / sum(ev))
+round(pve(eS$values), 4); round(pve(eR$values), 4)
+\end{rcode}
+\begin{routput}
+> round(pve(eS$values), 4)                  # 协方差阵
+           [,1]    [,2]    [,3]   [,4]   [,5]   [,6]
+sd      13.6558  6.6942  5.8888 2.5350 1.3190 0.5550
+lambda 186.4801 44.8119 34.6783 6.4265 1.7397 0.3080
+prop     0.6795  0.1633  0.1264 0.0234 0.0063 0.0011
+cum      0.6795  0.8428  0.9691 0.9925 0.9989 1.0000
+> round(pve(eR$values), 4)                  # 相关阵
+         [,1]   [,2]   [,3]   [,4]   [,5]   [,6]
+sd     2.0364 0.9285 0.7759 0.5068 0.3267 0.1588
+lambda 4.1470 0.8621 0.6021 0.2569 0.1068 0.0252
+prop   0.6912 0.1437 0.1003 0.0428 0.0178 0.0042
+cum    0.6912 0.8348 0.9352 0.9780 0.9958 1.0000
+\end{routput}
+与总笔记表“例 1 基于协方差阵与相关阵的主成分方差分解”逐位相同。日常更常用 \Verb|prcomp()|：
+\begin{rcode}[R · prcomp 与 princomp]
+pc <- prcomp(X, scale. = TRUE)      # scale. = TRUE 即相关阵；默认 FALSE 是协方差阵
+summary(pc)                          # 标准差、方差贡献、累计贡献
+pc$rotation[, 1:2]                   # 系数（特征向量）
+pc$x[, 1:2]                          # 主成分得分
+pp <- princomp(X, cor = TRUE); summary(pp, loadings = TRUE, cutoff = 0)
+\end{rcode}
+
+
+\tbltitle{表 3　三种主成分算法的对照}
+\begin{tabular}{llll}
+\toprule
+ & \Verb|eigen(cov/cor)| & \Verb|prcomp()| & \Verb|princomp()|\\
+\midrule
+相关阵 & \Verb|eigen(cor(X))| & \Verb|scale. = TRUE| & \Verb|cor = TRUE|\\
+特征值 & \Verb|$values| & \Verb|$sdev^2| & \Verb|$sdev^2|\\
+系数 & \Verb|$vectors| & \Verb|$rotation| & \Verb|loadings()|\\
+得分 & 自己乘 & \Verb|$x| & \Verb|$scores|\\
+协方差阵分母 & $n-1$ & $n-1$ & $n$（特征值小 $(n-1)/n$ 倍）\\
+\bottomrule
+\end{tabular}
+
+\begin{studysource}
+注：\Verb|princomp()| 用协方差阵时，本例特征值都只有 \Verb|eigen(cov(X))| 的 0.9 倍（$=9/10$）；用相关阵时不受影响。建议统一用 \Verb|prcomp()|，与 SPSS、SAS 的结果一致。
+\end{studysource}
+
+
+\section{系数的正负号与“载荷”}
+\Verb|eigen(cor(X))| 给出的第一主成分系数依次为 $-0.450$、$-0.458$、$-0.408$、$-0.453$、$-0.315$、$-0.341$，全为负。符号是任意的，整体乘 $-1$ 后“得分越高 = 各项成绩越好”，更便于解释：
+\begin{rcode}[R · 统一符号并算得分]
+e1 <- eR$vectors[, 1]; if (sum(e1) < 0) e1 <- -e1
+pc1 <- drop(scale(X) %*% e1)                       # 得分 = 标准化数据 × 系数
+data.frame(id = iq$id, PC1 = round(pc1, 3), rank = rank(-pc1))
+round(cor(X, scale(X) %*% eR$vectors[, 1:2]), 3)   # 主成分与原变量的相关 = sqrt(lambda) × e
+\end{rcode}
+\begin{routput}
+   id    PC1 rank
+1   1  0.900    3
+...
+4   4 -3.213   10
+6   6  1.442    2
+7   7  4.326    1
+\end{routput}
+得分有三条性质可在 R 里直接看到：均数为 0、方差等于特征值（\Verb|apply(sc, 2, var)| 给出 4.147、0.862……）、彼此不相关（\Verb|cor(sc)| 是单位阵）。
+
+“载荷”（loading）一词在不同软件里含义不同：\Verb|prcomp| 的 \Verb|rotation| 和 \Verb|princomp| 的 \Verb|loadings| 都是单位特征向量 $e$；SPSS 的“成分矩阵”是 $\sqrt{\lambda}\,e$，即主成分与原变量的相关系数（本例第一主成分与常识的相关为 0.917 $=2.0364\times0.450$）。报告时写清楚给的是哪一个。
+
+\section{协方差阵还是相关阵：换单位试一试}
+总笔记例 2 用 29 名男童的身高、体重和肺活量说明，协方差阵的结果会随单位剧烈变化：
+\begin{rcode}[R · 单位实验]
+lung <- read.csv("data/lung29.csv")                   # h 身高 cm、w 体重 kg、v 肺活量 L
+first_pc <- function(M, cor = FALSE) {
+  e <- eigen(if (cor) cor(M) else cov(M)); c(prop = e$values[1] / sum(e$values), abs(e$vectors[, 1]))
+}
+lung2 <- transform(lung, h = h / 100, v = v * 1000)   # 身高改 m，肺活量改 mL
+round(rbind(first_pc(lung), first_pc(lung2), first_pc(lung, TRUE), first_pc(lung2, TRUE)), 4)
+\end{rcode}
+\begin{routput}
+       prop      h      w      v
+[1,] 0.8926 0.8646 0.5015 0.0315
+[2,] 0.9999 0.0001 0.0091 1.0000
+[3,] 0.7934 0.5646 0.6038 0.5628
+[4,] 0.7934 0.5646 0.6038 0.5628
+\end{routput}
+同一份数据，第一主成分从“几乎只有身高”变成“几乎只有肺活量”，贡献率也从 89.3\% 冲到 99.99\%（四行依次为：协方差阵 cm/kg/L、协方差阵 m/kg/mL、相关阵、换单位后的相关阵），纯属单位换算放大了方差。\textbf{变量单位不同或方差相差悬殊时必须用相关阵}；只有单位相同、方差本身有意义时（如第 3 章的空气污染分指数）才用协方差阵。
+
+\section{二维的几何：主成分就是坐标旋转}
+总笔记例 3 的 18 名学生只有语文、数学两科，$r=0.932$。两变量相关阵的特征值必为 $1\pm r$，特征向量必为 $(\pm0.7071, 0.7071)$：
+\begin{rcode}[R · 旋转 45°]
+sc18 <- read.csv("data/score18.csv"); d2 <- sc18[, c("chinese", "math")]
+e2 <- eigen(cor(d2)); e2$values                    # 1.93200236 0.06799764
+acos(abs(e2$vectors[1, 1])) * 180 / pi             # 45 度
+\end{rcode}
+第一主成分是把标准化后的坐标轴逆时针转 45°，方向沿着散点云的长轴；第二主成分方差只有 0.068，几乎可以舍弃。两科均数为 76.67（语文）与 77.17（数学），总笔记例 3 把两个均数对调了，不影响主成分结果。
+
+\section{保留几个主成分}
+\begin{rcode}[R · 三条经验准则]
+screeplot(pc, type = "lines"); abline(h = 1, lty = 2)   # 碎石图
+which(eR$values > 1)                                     # Kaiser 准则：1 个
+which(cumsum(eR$values) / sum(eR$values) >= 0.85)[1]     # 累计 >= 85%：3 个
+\end{rcode}
+
+
+\includegraphics{fig1_pca.pdf}
+
+\figtitle{图 1　（a）六项智力得分相关阵的碎石图，虚线为特征值 1；（b）28 省市体型数据前两个主成分的载荷（$\sqrt{\lambda}e$）}
+
+
+三条准则在本例给出 1 到 3 个不等的答案（图 \ref{fig:pca}a）：特征值大于 1 的只有第一个；碎石图在第 2 个点处明显转平；累计贡献到 85\% 需要 3 个。准则只是参考，保留几个要看用途：做综合评价通常只用第一主成分，做降维后再分析则要兼顾累计贡献和可解释性。
+
+用前 $k$ 个主成分重构标准化数据，误差平方和恰好等于 $(n-1)\times$ 被丢弃的特征值之和（脚本 §2.7 逐个 $k$ 核对：$k=1$ 时 16.677 $=9\times(0.862+0.602+0.257+0.107+0.025)$）。这就是“特征值 = 这个方向上的信息量”的精确含义。
+
+\section{资料是否适合：Bartlett 球形检验与 KMO}
+\begin{rcode}[R · 手写函数与 psych 包对照]
+bartlett_sphere <- function(R, n) {
+  p <- ncol(R); chi <- -(n - 1 - (2 * p + 5) / 6) * log(det(R)); df <- p * (p - 1) / 2
+  c(chisq = chi, df = df, p = pchisq(chi, df, lower.tail = FALSE))
+}
+kmo <- function(R) {
+  Ri <- solve(R); P <- -Ri / sqrt(outer(diag(Ri), diag(Ri)))   # 偏相关阵
+  diag(P) <- 0; R0 <- R; diag(R0) <- 0
+  list(KMO = sum(R0^2) / (sum(R0^2) + sum(P^2)), MSA = colSums(R0^2) / (colSums(R0^2) + colSums(P^2)))
+}
+bartlett_sphere(cor(lung), nrow(lung)); kmo(cor(lung))
+library(psych); cortest.bartlett(cor(lung), n = nrow(lung)); KMO(lung)
+\end{rcode}
+\begin{routput}
+       chisq           df            p
+4.159713e+01 3.000000e+00 4.884930e-09
+$KMO
+[1] 0.6945357
+$MSA
+        h         w         v
+0.7326354 0.6364187 0.7387378
+\end{routput}
+$\chi^2=41.60$、$P=4.9\times10^{-9}$、KMO $=0.695$，与总笔记例 2 一致。偏相关阵用 $-r^{ij}/\sqrt{r^{ii}r^{jj}}$（$r^{ij}$ 为 $R^{-1}$ 的元素）一步算出，等价于往年课堂代码 \Verb|KMO.R| 里“两个变量分别对其余变量回归、再求残差相关”的双重循环。
+
+
+\begin{studyexplain}
+\textbf{Bartlett 检验显著不代表适合降维}
+
+
+样本量大时，哪怕很弱的相关也会让 Bartlett 检验 $P<0.001$。是否值得做主成分分析，最终看特征值是否集中、累计贡献是否够高；KMO 低于 0.5 时尤其要谨慎。
+
+\end{studyexplain}
+
+
+\section{28 省市体型：一份完整的主成分报告}
+往年课堂代码用 28 省市汉族城市男性的身高、坐高、胸围、肩宽、骨盆宽、体重演示全流程：
+\begin{rcode}[R · 体型数据]
+b <- read.csv("data/body28.csv"); pcb <- prcomp(b[, -1], scale. = TRUE)
+summary(pcb); round(pcb$rotation[, 1:2], 3); biplot(pcb)
+\end{rcode}
+\begin{routput}
+                          PC1    PC2    PC3     PC4     PC5     PC6
+Standard deviation     1.7813 1.1475 0.9679 0.64829 0.34835 0.17803
+Proportion of Variance 0.5289 0.2195 0.1561 0.07005 0.02022 0.00528
+Cumulative Proportion  0.5289 0.7483 0.9044 0.97449 0.99472 1.00000
+            PC1    PC2
+height   -0.522  0.196
+sitting  -0.526  0.080
+chest    -0.346  0.047
+shoulder -0.189 -0.657
+pelvis   -0.185 -0.699
+weight   -0.511  0.182
+\end{routput}
+
+
+\begin{studyreview}
+\textbf{写法}
+
+
+对 6 项体型指标的相关阵作主成分分析，前两个主成分的累计贡献率为 74.8\%。第一主成分（贡献率 52.9\%）在身高、坐高、体重上的系数最大（0.51–0.53），反映\emph{整体体格大小}；第二主成分（22.0\%）主要由肩宽和骨盆宽构成（$-0.66$、$-0.70$），与身高、体重方向相反，反映\emph{躯干宽度相对于高度}的体型差异（图 \ref{fig:pca}b）。报告时给出所用矩阵（相关阵）、各主成分的特征值与贡献率、系数表，并说明系数的正负号已统一。
+
+\end{studyreview}

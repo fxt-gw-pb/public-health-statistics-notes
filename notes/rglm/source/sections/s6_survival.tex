@@ -1,0 +1,123 @@
+\section{生存分析（一）：生存率估计与生存曲线比较}
+\srcnote{总笔记：第 4 章，例 2（374 例食管癌寿命表）、例 3（30 例胃癌）、例 4（多发性骨髓瘤趋势检验）\quad 脚本：\texttt{scripts/06\_生存率估计与生存曲线比较.R}\quad 数据：lifetable374、gastric30}
+
+\subsection{Surv 对象}
+生存资料的结局由两列组成：时间和事件指示（1 = 发生事件，0 = 删失）。\Verb|Surv(time, status)| 把两列合成一个对象，打印时删失者带“+”：
+\begin{ROut}
+> Surv(ga$time, ga$status)
+ [1]   3+   5+   6+  10+  15   16+  20   21   24   29   30+  52   72   94  136  144  167+
+[18] 177    1    2    7+  10   12   13+  24   29   30   32   61   62
+\end{ROut}
+例 3 原列表中的“167”没有标“+”，总笔记按删失处理（与图、表中的死亡数一致），本学习包的 \Verb|gastric30.csv| 也这样录入。事件列一定要核对编码：有的数据把删失记为 1（见 2019 年题的 \Verb|censor| 列，第 7 章）。
+
+\subsection{寿命表法}
+例 2 只有按年分组的死亡数 $d_i$ 和删失数 $c_i$，用寿命表法：
+\begin{RCode}[R · 寿命表]
+lt$n0 <- 374 - cumsum(c(0, head(lt$d + lt$c, -1)))   # 期初人数
+lt$n  <- lt$n0 - lt$c / 2                            # 期初有效人数：删失算半个人
+lt$q  <- lt$d / lt$n; lt$p <- 1 - lt$q
+lt$S  <- cumprod(lt$p)                               # 生存率 = 生存概率连乘
+lt$SE <- lt$S * sqrt(cumsum(lt$q / (lt$n - lt$d)))   # Greenwood 标准误
+\end{RCode}
+\begin{ROut}
+   year  d  c  n0     n      q      p      S     SE
+1     0 90  0 374 374.0 0.2406 0.7594 0.7594 0.0221
+2     1 76  0 284 284.0 0.2676 0.7324 0.5561 0.0257
+3     2 51  0 208 208.0 0.2452 0.7548 0.4198 0.0255
+4     3 25 12 157 151.0 0.1656 0.8344 0.3503 0.0248
+5     4 20  5 120 117.5 0.1702 0.8298 0.2907 0.0239
+6     5  7  9  95  90.5 0.0773 0.9227 0.2682 0.0235
+...
+10    9  2  5  54  51.5 0.0388 0.9612 0.2280 0.0232
+\end{ROut}
+与总笔记表 3 一致（第 2 年 0.5561，总笔记用四舍五入后的概率相乘得 0.5562）。寿命表用基础 R 的向量运算就能完成，不需要专门的包。
+
+\subsection{Kaplan–Meier 法：survfit()}
+\begin{RCode}[R · KM 估计]
+km <- survfit(Surv(time, status) ~ size, data = ga)
+km                                 # 例数、事件数、中位生存期及 95% CI
+summary(km)                        # 每个事件时点的风险人数、死亡数、生存率、SE、CI
+summary(km, times = c(12, 24, 60)) # 指定时点
+quantile(km, probs = c(0.25, 0.5))
+\end{RCode}
+\begin{ROut}
+        n events median 0.95LCL 0.95UCL
+size=0 18     11     72      24      NA
+size=1 12     10     29      12      NA
+                size=1
+ time n.risk n.event survival std.err lower 95% CI upper 95% CI
+    1     12       1    0.917  0.0798       0.7729        1.000
+    2     11       1    0.833  0.1076       0.6470        1.000
+   10      9       1    0.741  0.1295       0.5259        1.000
+   12      8       1    0.648  0.1426       0.4211        0.998
+   24      6       1    0.540  0.1544       0.3084        0.946
+   29      5       1    0.432  0.1568       0.2121        0.880
+   30      4       1    0.324  0.1503       0.1306        0.804
+   32      3       1    0.216  0.1335       0.0644        0.725
+   61      2       1    0.108  0.1014       0.0171        0.680
+   62      1       1    0.000     NaN           NA           NA
+\end{ROut}
+两组中位生存期 72 与 29 个月，95\% CI 上限“未达到”（\Verb|NA|），与总笔记一致；大肿瘤组各时点的生存率、Greenwood 标准误和 log 尺度的 CI（如 12 月 0.421–0.998）也逐位相同。
+
+\paragraph{CI 的三种尺度。}\Verb|survfit()| 默认 \Verb|conf.type = "log"|（对 $\log S$ 构造区间），另有 \Verb|"plain"|（$\hat S\pm1.96\,\mathrm{SE}$，可能越出 $[0,1]$）与 \Verb|"log-log"|（对 $\log(-\log S)$，SAS 的默认）。24 个月时小肿瘤组的区间分别为 0.487–0.996、0.447–0.945、0.378–0.874（脚本 §6.3）。报告时写明用的哪一种。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_survival.pdf}
+\caption{（a）30 例胃癌按肿瘤大小分组的 Kaplan–Meier 曲线，竖线标记为删失，虚线为中位生存期；（b）374 例食管癌的寿命表生存率}
+\label{fig:survival}
+\end{figure}
+
+\paragraph{画图。}基础 R：\Verb|plot(km, col = , lty = , mark.time = TRUE)|，\Verb|fun = "cloglog"| 画 $\log(-\log S)$ 图（第 7 章）、\Verb|fun = "event"| 画累积发生率。想要带风险人数表和 $P$ 值的图，用 \Verb|survminer::ggsurvplot(km, data = ga, risk.table = TRUE, pval = TRUE)|。
+
+\subsection{生存曲线的比较}
+\begin{RCode}[R · log-rank 与加权检验]
+lr <- survdiff(Surv(time, status) ~ size, data = ga); lr
+sum((lr$obs - lr$exp)^2 / lr$exp)                            # 近似公式
+survdiff(Surv(time, status) ~ size, data = ga, rho = 1)      # Peto–Peto
+weighted_test(ga$time, ga$status, ga$size, "breslow")        # Breslow：手写函数，见脚本
+\end{RCode}
+\begin{ROut}
+        N Observed Expected (O-E)^2/E (O-E)^2/V
+size=0 18       11    15.78      1.45      6.77
+size=1 12       10     5.22      4.39      6.77
+ Chisq= 6.8  on 1 degrees of freedom, p= 0.009
+[1] 5.834837
+ Chisq= 5.2  on 1 degrees of freedom, p= 0.02
+            chisq      P
+logrank    6.7722 0.0093
+Breslow    5.5026 0.0190
+TaroneWare 6.0344 0.0140
+\end{ROut}
+
+\begin{table}[htbp]
+\centering\small
+\caption{生存曲线比较检验的 R 实现（例 3 结果）}
+\begin{tabular}{@{}p{3.2cm}p{2.4cm}p{5.0cm}rr@{}}
+\toprule
+检验 & 权重 & R 写法 & $\chi^2$ & $P$\\
+\midrule
+log-rank & 1 & \Verb|survdiff(..., rho = 0)|（默认） & 6.77 & 0.009\\
+log-rank 近似 & —— & $\sum(O-E)^2/E$ & 5.83 & 0.016\\
+Breslow（Gehan） & 风险人数 $n_i$ & 脚本 \Verb|weighted_test(..., "breslow")| & 5.50 & 0.019\\
+Peto–Peto & 合并 KM $\hat S$ & \Verb|survdiff(..., rho = 1)| & 5.19 & 0.023\\
+Tarone–Ware & $\sqrt{n_i}$ & 脚本 \Verb|weighted_test(..., "tarone")| & 6.03 & 0.014\\
+\bottomrule
+\end{tabular}
+\TableNote{\Verb|survdiff()| 的 \Verb|rho = 1| 是 Peto–Peto 检验，不是 SPSS 里的 Breslow；后者 R 基础包没有，脚本 §6.5 按加权 $(O-E)$ 的定义手写了 25 行函数，结果与总笔记一致。}
+\end{table}
+
+三种检验都拒绝 $H_0$。检验方法要在分析前根据预期的效应模式定好，不能都做一遍再挑 $P$ 值最小的报告。
+
+\subsection{趋势检验}
+例 4 的血尿素氮分三个等级，只给出各组实际死亡数 $A$ 与期望死亡数 $T$。按等级记分 $S=1,2,3$：
+\begin{RCode}[R · 趋势 χ²]
+A <- c(79, 81, 53); Tt <- c(122.06, 74.60, 16.34); S <- 1:3
+sum((A - Tt)^2 / Tt)                                                    # 三组比较 97.99
+sum(S * (A - Tt))^2 / (sum(S^2 * Tt) - sum(S * Tt)^2 / sum(Tt))         # 趋势 73.96
+\end{RCode}
+有个体资料时，更方便的做法是把等级当作连续变量放进 Cox 回归，看它的系数（第 7 章）。
+
+\begin{resultbox}[写法]
+肿瘤 $\ge3.0$ cm 组 12 例中死亡 10 例，中位生存期 29 个月（95\% CI 12 至未达到）；$<3.0$ cm 组 18 例中死亡 11 例，中位生存期 72 个月（24 至未达到）。两组生存曲线差异有统计学意义（log-rank $\chi^2=6.77$，$P=0.009$）。报告中位生存期时写明区间上限未达到，样本量小时同时给出若干时点的生存率。
+\end{resultbox}

@@ -1,0 +1,134 @@
+\section{函数速查表}
+\label{app:cheat}
+按“要做的事”查函数。包名写在函数前，\Verb|stats|、\Verb|MASS|、\Verb|cluster| 是 R 自带的。
+
+\begingroup\footnotesize
+\begin{longtable}{@{}p{3.2cm}p{6.4cm}p{4.6cm}@{}}
+\caption{任务 → R 函数 → 读哪个数}\\
+\toprule
+任务 & 写法 & 读什么\\
+\midrule
+\endfirsthead
+\toprule
+任务 & 写法 & 读什么\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{@{}l}{\textbf{矩阵与描述}}\\
+均向量、协方差阵、相关阵 & \Verb|colMeans(X)|、\Verb|cov(X)|、\Verb|cor(X)|、\Verb|cov2cor(S)| & ——\\
+特征分解 & \Verb|eigen(M)| & \Verb|$values|、\Verb|$vectors|\\
+平方马氏距离 & \Verb|mahalanobis(x, center, cov)| & 返回的是 $D^2$\\
+多元正态密度 & \Verb|mvtnorm::dmvnorm(x, mu, Sigma)| & ——\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{主成分分析}}\\
+主成分 & \Verb|prcomp(X, scale. = TRUE)| & \Verb|summary()|、\Verb|$rotation|、\Verb|$x|\\
+碎石图、双标图 & \Verb|screeplot(pc, type = "lines")|、\Verb|biplot(pc)| & 拐点、特征值 > 1\\
+Bartlett 球形检验 & \Verb|psych::cortest.bartlett(R, n)| & $\chi^2$、$P$\\
+KMO / MSA & \Verb|psych::KMO(X)| & Overall MSA；各变量 MSA\\
+主成分回归 & \Verb|lm(y ~ C[, 1:k])| 后按 $b_j=\sum b_m a_{jm}/S_j$ 还原 & 还原后的系数\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{因子分析}}\\
+主成分法 & \Verb|psych::principal(X, k, rotate = )|；或特征值开方 × 特征向量 & 负荷、共性方差\\
+SMC 主因子法（不迭代） & 对角线换成 \Verb|1 - 1/diag(solve(R))| 后分解 & 约相关阵特征值\\
+迭代主因子法 & \Verb|psych::fa(X, k, fm = "pa")| & 注意 Heywood\\
+最大似然法 & \Verb|factanal(X, k)|；只有相关阵时 \Verb|covmat = R, n.obs = n| & $\chi^2$、$P$、uniquenesses\\
+正交 / 斜交旋转 & \Verb|varimax(L)|、\Verb|promax(L, m = 4)| & \Verb|$loadings|、\Verb|$rotmat|\\
+因子相关阵、结构矩阵 & \Verb|solve(t(T) %*% T)|、\Verb|P %*% Phi| & ——\\
+因子得分 & \Verb|factanal(..., scores = "Bartlett"/"regression")|；或矩阵公式 & 前几例得分\\
+平行分析 & \Verb|psych::fa.parallel(X, fa = "fa")| & 建议的因子数\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{聚类分析}}\\
+样品间距离 & \Verb|dist(scale(X), method = )|：euclidean、manhattan、maximum、canberra、binary、minkowski & ——\\
+指标间距离 & \Verb|as.dist(1 - abs(cor(X)))|、\Verb|as.dist(sqrt(1 - cor(X)^2))| & ——\\
+系统聚类 & \Verb|hclust(d, method = )| & \Verb|$merge|、\Verb|$height|\\
+树状图与分类 & \Verb|plot(hc, hang = -1)|、\Verb|rect.hclust(hc, k)|、\Verb|cutree(hc, k)| & 各类成员\\
+共表型相关 & \Verb|cor(cophenetic(hc), d)| & 越接近 1 越好\\
+K 均值 & \Verb|kmeans(scale(X), centers = k 或初值矩阵, nstart = 50)| & \Verb|$size|、\Verb|$centers|、\Verb|$betweenss/$totss|\\
+轮廓系数 & \Verb|cluster::silhouette(cl, d)| & 平均 \Verb|sil_width|\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{判别分析}}\\
+Box M 检验 & 本学习包的 \Verb|box_m(X, g)| & $\chi^2$、$P$\\
+MANOVA & \Verb|summary(manova(X ~ g), test = "Wilks")| & Wilks、$P$\\
+Fisher / Bayes 线性判别 & \Verb|MASS::lda(X, g, prior = )| & \Verb|$scaling|、Proportion of trace\\
+二次判别 & \Verb|MASS::qda(X, g, prior = )| & 后验概率\\
+预测与新样品 & \Verb|predict(fit, newdata)| & \Verb|$class|、\Verb|$posterior|、\Verb|$x|\\
+留一交叉验证 & \Verb|lda(X, g, CV = TRUE)| & \Verb|$class|\\
+分类函数系数 & 本学习包的 \Verb|class_fun(means, S, prior)| & 系数与常数\\
+典型相关 & \Verb|cancor(scale(X), 哑变量)|；或 \Verb|sqrt(lam/(1+lam))| & ——\\
+\end{longtable}
+\endgroup
+
+\section{总笔记例题的复现}
+\label{app:notes}
+《应用多元分析》总笔记的例题都给出了数值结果，但正文不含代码。下表列出各例在本学习包中的位置与复现结果；除注明者外，全部与总笔记一致。
+
+\begin{table}[htbp]
+\centering\small
+\caption{总笔记例题与复现结果}
+\begin{tabular}{@{}p{3.4cm}p{2.4cm}p{8.2cm}@{}}
+\toprule
+例题 & 脚本 & 复现的关键数值\\
+\midrule
+第 1 章例 1 六项智力 & 02 §2.1 & 协方差阵 / 相关阵特征值 186.480、4.147 等全部一致\\
+第 1 章例 2 29 名男童 & 02 §2.4、§2.8 & 第一主成分 89.3\% / 99.99\% / 79.3\%；Bartlett $\chi^2=41.60$；KMO 0.695\\
+第 1 章例 3 语文数学 & 02 §2.5 & 特征值 1.932、0.068；两科均数在总笔记中对调\\
+第 1 章例 4 空气污染 & 03 §3.1 & 76.4\%；权重 (0.322, 0.139, 0.540)；api.w $=0.643z_1+138.2$。总笔记写 $n=32$，实为全部 61 天\\
+第 1 章例 5 胎儿受精龄 & 03 §3.2–3.3 & OLS、VIF、条件数 34；PCR 10.44 + 0.10$x_1$ + 0.15$x_2$ + 0.007$x_3$；岭回归一致\\
+第 2 章例 1 三门语言 & 04 §4.1 & 0.983、0.844、0.793；主成分法 0.951、0.910、0.888\\
+第 2 章例 2、5 六门课 & 04 §4.4、05 §5.1 & ML 两因子 $\chi^2=2.33$，$P=0.674$；旋转前后负荷逐位一致\\
+第 2 章例 6 血压与体型 & 05 §5.4 & 特征值 3.09、1.25；86.8\%；旋转负荷 0.93–0.95 与 0.88–0.89\\
+第 3 章距离与相似系数 & 06 §6.1–6.3 & 欧氏、绝对值、切比雪夫、马氏、Jaccard、简单配合、夹角余弦\\
+第 3 章例 2 服装标准 & 06 §6.7 & 纵向高度、围度、肩背宽度三类\\
+第 3 章例 4 耳朵 K 均值 & 07 & 各类 24/87/73/50/66；$B/T=59.2\%$；代表病例 68、260、84、93、15\\
+第 4 章例 1 胃癌 15 例 & 08 & 合并协方差阵；Box M 22.78、$P=0.2996$；距离判别 $d_1$–$d_3$ 与回代 80\%\\
+第 4 章 Bayes 三组判别 & 09 §9.1 & 分类函数系数；1 号 41.941/38.462/36.540；15 例后验概率\\
+第 4 章例 2、例 3 140 例 & 09 §9.4 & 后验概率 0.7235、0.9953\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{常见报错与排查}
+\label{app:errors}
+\begingroup\small
+\begin{longtable}{@{}p{5.2cm}p{4.2cm}p{4.8cm}@{}}
+\caption{本课程代码里实际会遇到的报错}\\
+\toprule
+报错或现象 & 原因 & 改法\\
+\midrule
+\endfirsthead
+\toprule
+报错或现象 & 原因 & 改法\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\Verb|cannot open file 'D:/2020教学/...'| & 往年代码的绝对路径 & 用 .Rproj 打开，改成 \Verb|"data/xxx.csv"|\\
+打开往年 .R 文件中文是乱码 & 文件是 GBK 编码 & RStudio 菜单 File → Reopen with Encoding → GB18030\\
+\Verb|Library not loaded: /opt/X11/lib/libGLU.1.dylib| & heplots 依赖 rgl，Mac 缺 XQuartz & 用本学习包的 \Verb|box_m()|，或安装 XQuartz\\
+\Verb|object 'u' not found| & 往年判别代码先用后定义 & 见第 8 章\\
+\Verb|chisq.test()| 返回 NaN & 列联表有全零的行或列 & \Verb|table(droplevels(a), droplevels(b))|\\
+负荷都很怪、正负号乱 & \Verb|sweep()| 漏写 \Verb|`*`|，默认做了减法 & \Verb|sweep(L, 2, s, `*`)|\\
+\Verb|maximum iteration exceeded|；负荷大于 1 & 迭代主因子法遇到 Heywood 现象 & 减少因子数，或改用其他方法并说明\\
+\Verb|variable names in 'newdata' do not match| & 新样品矩阵没有列名 & \Verb|colnames(newx) <- colnames(X)|\\
+\Verb|'x' must be numeric|（cor、dist） & 数据框里还有编号、分组等非数值列 & 先 \Verb|X <- as.matrix(d[, vars])|\\
+\Verb|manova()| 报错 & 因变量不是矩阵 & \Verb|manova(as.matrix(d[, vars]) ~ g)|\\
+K 均值每次结果不同 & 随机初值 & \Verb|set.seed()| 加 \Verb|nstart = 50|\\
+\Verb|princomp()| 与 SPSS 特征值不同 & 协方差阵分母用 $n$ & 改用 \Verb|prcomp()|\\
+QDA 后验概率全是 0 或 1 & 每组例数太少，协方差阵近乎奇异 & 改用 LDA，或减少变量\\
+\end{longtable}
+\endgroup
+
+\section{往年课堂代码与整理版对照}
+\label{app:orig}
+2023 版课程代码保存在 \Verb|往年课堂代码/|，没有改动；完整对照表在 \Verb|往年课堂代码/对照说明.md|。直接运行原件会遇到的问题：
+
+\begin{itemize}
+\item \textbf{所有原件}：路径 \Verb|D:/2020教学/...|、\Verb|c://data/...|；大量 \Verb|attach()|；主成分与因子分析的 7 个文件是 GBK 编码。
+\item \textbf{主成分分析应用1.R}：例 2 的 \Verb|for| 循环给未定义的 \Verb|AQI| 赋值，报 \Verb|object 'AQI' not found|；整理版用 \Verb|apply(x, 1, max)|。
+\item \textbf{主成分回归.R}：用 \Verb|princomp()| 的得分回归，与 SAS 结果“有点小差别”，原因是分母 $n$（第 3 章）。
+\item \textbf{iteration.R}：不读数据，假定内存里已有 \Verb|da|；矩阵 \Verb|L| 未事先定义，单独运行会报错。整理版写成函数 \Verb|iter_pf()|。
+\item \textbf{聚类分析程序.R}：末尾把 \Verb|[1] 745.1284| 等输出粘贴进了代码，\Verb|source()| 时语法错误。K 均值一段用 \Verb|scale(da[-c(6,7)])|：ear.sav 的列顺序是 EC、EK、EZ、EX、ECX、G、EI、AI，去掉第 6、7 列删掉的是 G 和 EI，留下了分类变量 EX、ECX（所以总平方和是 $299\times6=1794$）。整理版按总笔记用 EC、EK、EZ、EI、AI 五个连续变量。
+\item \textbf{判别分析程序.R}：\Verb|anova(lm(u ~ g==1))| 在 \Verb|u| 定义之前；依赖 heplots。
+\item \textbf{往年参考答案}：2021 年因子分析填空的 3.891、0.5936、$-1.4846$，耳朵聚类新样品的距离，见第 10 章。
+\end{itemize}

@@ -1,0 +1,14 @@
+{
+  "tab:map": "1",
+  "sec:esoph": "2.6",
+  "fig:logistic": "1",
+  "sec:lowbwt": "3.4",
+  "fig:multicat": "2",
+  "fig:survival": "3",
+  "fig:ph": "4",
+  "fig:count": "5",
+  "app:cheat": "A",
+  "app:notes": "B",
+  "app:errors": "C",
+  "app:orig": "D"
+}

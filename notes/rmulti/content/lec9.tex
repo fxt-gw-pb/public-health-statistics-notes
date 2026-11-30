@@ -1,0 +1,112 @@
+\chapter{判别分析（二）：Bayes 判别、LDA 与 QDA}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 4 章 第 4–5 节，例 2（一元 140 例）、例 3（二元 140 例）、三组胃癌数据的 Bayes 线性判别　往年课堂代码：判别分析程序(20230418).R 后半　脚本：\texttt{scripts/09\_Bayes判别\_LDA与QDA.R}　数据：gastric15；例 2、例 3 的汇总统计量；iris（R 自带）
+\end{studysource}
+
+
+\section{线性分类函数：手算与 lda() 对照}
+等协方差多元正态下，Bayes 判别的线性分类函数为 $u_k(x)=\log q_k-\frac12\bar x_k^{\mathsf T} S^{-1}\bar x_k+\bar x_k^{\mathsf T} S^{-1}x$，后验概率由 $u_k$ 做 softmax 得到。把它写成两个小函数：
+\begin{rcode}[R · 分类函数系数与后验概率]
+class_fun <- function(means, S, prior) {             # means：每行一组
+  Si <- solve(S)
+  rbind(t(means %*% Si), 常数 = log(prior) - 0.5 * rowSums((means %*% Si) * means))
+}
+posterior <- function(u) { e <- exp(u - max(u)); e / sum(e) }   # 减最大值防溢出
+S23 <- pooled(X23, d$g); m23 <- t(sapply(split(as.data.frame(X23), d$g), colMeans))
+cf <- class_fun(m23, S23, rep(1/3, 3)); round(cf, 4)
+u1 <- drop(c(X23[1, ], 1) %*% cf); round(u1, 3); round(posterior(u1), 4)
+\end{rcode}
+\begin{routput}
+         胃癌 萎缩性胃炎 非胃病者
+x2     0.6624     0.5239   0.5647
+x3     0.3124    -0.0312  -0.2146
+常数 -53.0643   -31.1118 -34.8412
+      胃癌 萎缩性胃炎   非胃病者
+    41.941     38.462     36.540
+      胃癌 萎缩性胃炎   非胃病者
+    0.9658     0.0298     0.0044
+\end{routput}
+系数、1 号患者的函数值 41.941/38.462/36.540 与后验概率 0.9658/0.0298/0.0044 都与总笔记一致。\Verb|lda(X23, d$g, prior = rep(1/3, 3))| 的 \Verb|predict()$posterior| 与手算的 15 例后验概率完全相同（\Verb|all.equal()| 为 \Verb|TRUE|），但 \Verb|lda()| 不输出分类函数的系数，往年上机题要求“列出 Bayes 判别函数”时只能手算。
+
+\paragraph{四个指标。}往年课堂代码用全部 4 个指标给三个新样品分类，手算的系数（如胃癌组常数 $-72.58054$）与 \Verb|predict(lda(...), newdata)| 的后验概率一致：c16 $=(228,134,20,11)$ 属胃癌的后验概率 0.994，c17 $=(155,100,8,5)$ 属萎缩性胃炎 0.684。注意 \Verb|newdata| 的列名必须与建模数据一致，否则 \Verb|predict.lda()| 会警告 \Verb|variable names in 'newdata' do not match|。
+
+\section{先验概率与误判代价}
+两类判别时，判为第 1 类（胃癌）的条件可写为
+\[
+\tfrac12D^2(x,\bar x_0)-\tfrac12D^2(x,\bar x_1)>\log\frac{q_0\,c(1|0)}{q_1\,c(0|1)}.
+\]
+左边只取决于数据，右边是先验和代价决定的阈值：
+\begin{rcode}[R · 同一个样品，不同的阈值]
+lhs <- mahalanobis(x4, m0, S2) / 2 - mahalanobis(x4, m1, S2) / 2
+thr <- function(q1, cost_ratio) log((1 - q1) / (q1 * cost_ratio))   # cost_ratio = c(0|1)/c(1|0)
+c(lhs = lhs, 等先验等代价 = thr(0.5, 1), 患病率0.005 = thr(0.005, 1), 再加代价9倍 = thr(0.005, 9))
+\end{rcode}
+\begin{routput}
+         lhs 等先验等代价  患病率0.005  再加代价9倍
+  -0.1158072    0.0000000    5.2933048    3.0960802
+\end{routput}
+样品 $(170,150,7,8)$ 的左边为 $-0.116$，即便等先验也略偏向非胃癌。人群患病率只有 0.5\% 时阈值升到 5.29，要求证据强得多才判胃癌；把漏诊代价设为误诊的 9 倍，阈值降回 3.10。往年课堂代码写的 \Verb|log(0.9*0.005/(0.1*0.995))| $=-3.096$ 是同一个式子把不等号两边对调后的写法。
+
+\section{只有汇总统计量时}
+总笔记例 2、例 3 的 140 例只给了均数和合并（协）方差，用 \Verb|class_fun()| 照样能做：
+\begin{rcode}[R · 例 2（一元）与例 3（二元）]
+cf1 <- class_fun(matrix(c(0.24239, 0.41554), 2, 1, dimnames = list(c("非胃癌", "胃癌"), "x4")),
+                 matrix(0.025012), c(.5, .5))
+round(posterior(drop(c(0.19, 1) %*% cf1)), 4)            # 1 号患者，x4 = 0.19
+M2 <- rbind(非胃癌 = c(x1 = 0.27660, x4 = 0.24239), 胃癌 = c(x1 = 2.96739, x4 = 0.41554))
+Sc <- matrix(c(0.884, 0.023, 0.023, 0.025), 2)
+cf2 <- class_fun(M2, Sc, c(.5, .5)); round(cf2, 3)
+round(posterior(drop(c(0, 0.19, 1) %*% cf2)), 4)
+\end{rcode}
+\begin{routput}
+非胃癌   胃癌
+0.7235 0.2765
+     非胃癌   胃癌
+      0.062  2.996
+      9.638 13.865
+常数 -1.870 -8.019
+非胃癌   胃癌
+0.9953 0.0047
+\end{routput}
+只用吲哚乙酸时 1 号患者属非胃癌的后验概率为 0.7235，加上水试验后升到 0.9953，与总笔记一致；直接用 \Verb|mvtnorm::dmvnorm()| 算两组密度再归一化，结果相同。
+
+\section{LDA 与 QDA}
+协方差阵不等时用二次判别（QDA），\Verb|MASS::qda()|。鸢尾花数据每组 50 例，两者都能用：
+\begin{routput}
+LDA回代 QDA回代
+   0.98    0.98
+  LDA留一   QDA留一
+0.9800000 0.9733333
+\end{routput}
+QDA 参数更多，留一符合率反而略低。小样本时 QDA 的问题更明显：胃癌数据每组 5 例、4 个变量，\Verb|qda()| 勉强能算（$n_k-1=4=p$），但留一时被留出者所在组只剩 4 例，协方差阵奇异：
+\begin{rcode}[R · 小样本 QDA]
+cvq4 <- qda(X, d$g, CV = TRUE)
+round(head(cvq4$posterior), 3); mean(cvq4$class == d$g)
+\end{rcode}
+\begin{routput}
+      胃癌 萎缩性胃炎 非胃病者
+[1,] 0.000          0    1.000
+[2,] 0.000          1    0.000
+[3,] 0.000          1    0.000
+...
+[1] 0
+\end{routput}
+没有报错，但后验概率全是 0 或 1、留一符合率为 0，结果已经完全失真。经验上每组例数应远大于变量个数（至少数倍）才考虑 QDA。
+
+\section{挑变量：比较留一符合率}
+课程提到逐步判别；R 里更直接的做法是枚举变量组合，比较留一符合率（脚本 §9.6）。本例只用 $x_3$ 或 $x_3+x_4$ 时留一符合率最高（0.60），全部 4 个变量反而不如。变量越多回代越好看、留一越差，这正是过拟合。用这种方法挑出的“最优组合”本身也是用同一批数据选出来的，真实效果仍需独立样本验证。
+
+
+\tbltitle{表 11　三种判别方法在 R 里的实现}
+\begin{tabular}{p{2.4cm}p{5.6cm}p{5.6cm}}
+\toprule
+方法 & R 写法 & 读什么\\
+\midrule
+距离判别 & \Verb|mahalanobis(X, 重心, S)|，取最小 & 回代表、留一表\\
+Fisher 判别 & \Verb|lda(X, g)|；\Verb|predict()$x| 为得分 & 系数、方差比例、标准化系数\\
+Bayes 线性判别 & \Verb|lda(X, g, prior = )|；函数系数用 \Verb|class_fun()| & 后验概率、分类函数\\
+Bayes 二次判别 & \Verb|qda(X, g, prior = )|；判别函数见练习 4 & 后验概率\\
+交叉验证 & \Verb|lda(..., CV = TRUE)|、\Verb|qda(..., CV = TRUE)| & \Verb|$class|、\Verb|$posterior|\\
+\bottomrule
+\end{tabular}

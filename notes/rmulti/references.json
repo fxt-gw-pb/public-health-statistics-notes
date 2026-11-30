@@ -1,0 +1,13 @@
+{
+  "tab:map": "1",
+  "fig:pca": "1",
+  "fig:air": "2",
+  "fig:rotation": "3",
+  "fig:dendro": "4",
+  "fig:kmeans": "5",
+  "fig:lda": "6",
+  "app:cheat": "A",
+  "app:notes": "B",
+  "app:errors": "C",
+  "app:orig": "D"
+}

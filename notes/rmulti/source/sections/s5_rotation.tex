@@ -1,0 +1,132 @@
+\section{因子旋转与因子得分}
+\srcnote{总笔记：第 2 章 第 5–6 节，例 5（六门课的方差最大旋转）、例 6（742 人血压与体型）\quad 往年课堂代码：因子旋转与因子得分.R\quad 脚本：\texttt{scripts/05\_因子旋转与因子得分.R}\quad 数据：grades6\_r、bp\_body742、body28}
+
+\subsection{正交旋转：varimax()}
+旋转前，第一个因子在六门课上都有中等负荷，第二个因子文史正、数学负，难以命名。\Verb|varimax()| 输入一个负荷矩阵，返回旋转后的负荷和旋转矩阵 $T$：
+\begin{RCode}[R · 六门课的 varimax]
+ml0 <- factanal(covmat = gr, factors = 2, n.obs = 220, rotation = "none")
+L0 <- unclass(ml0$loadings)
+vm <- varimax(L0)                     # 默认 normalize = TRUE（Kaiser 正则化）
+L1 <- unclass(vm$loadings); T <- vm$rotmat
+acos(T[1, 1]) * 180 / pi              # 旋转角度
+rbind(初始 = colSums(L0^2), 旋转 = colSums(L1^2))
+all.equal(rowSums(L0^2), rowSums(L1^2)); all.equal(L0 %*% t(L0), L1 %*% t(L1))
+\end{RCode}
+\begin{ROut}
+> round(L0, 3)                      > round(L1, 3)
+         Factor1 Factor2                     Factor1 Factor2
+gaelic     0.553   0.429            gaelic     0.235   0.659
+english    0.568   0.288            english    0.323   0.549
+history    0.392   0.450            history    0.088   0.590
+arith      0.740  -0.273            arith      0.771   0.170
+algebra    0.724  -0.211            algebra    0.724   0.213
+geometry   0.595  -0.132            geometry   0.572   0.210
+> round(T, 4)
+        [,1]   [,2]
+[1,]  0.8420 0.5394
+[2,] -0.5394 0.8420
+> acos(T[1, 1]) * 180/pi
+[1] 32.64386
+      Factor1   Factor2
+初始 2.209429 0.6056779
+旋转 1.611919 1.2031880
+[1] TRUE
+[1] TRUE
+\end{ROut}
+旋转矩阵是一个 32.6° 的坐标旋转。旋转后第一因子集中在算术、代数、几何（数学因子），第二因子集中在盖尔语、历史、英语（文史因子），与总笔记表“旋转前后的负荷矩阵及方差贡献”逐位相同。两个 \Verb|TRUE| 验证了正交旋转\textbf{不改变}共性方差和约相关阵 $LL^{\mathsf T}$，只在因子之间重新分配贡献（2.209/0.606 变为 1.612/1.203，总和 2.815 不变）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_rotation.pdf}
+\caption{六门课最大似然两因子负荷：（a）旋转前，虚线箭头为 varimax 旋转后的新坐标轴；（b）旋转后，两组课程各自贴近一根坐标轴}
+\label{fig:rotation}
+\end{figure}
+
+\paragraph{Kaiser 正则化。}\Verb|varimax(normalize = TRUE)| 先把负荷每行除以 $\sqrt{h_i^2}$ 变成单位长度，旋转后再乘回去，避免共性方差大的变量主导旋转。往年课堂代码专门验证过这一点：
+\begin{RCode}[R · 手动正则化，结果相同]
+h2 <- rowSums(L0^2)
+L1b <- diag(sqrt(h2)) %*% unclass(varimax(diag(1 / sqrt(h2)) %*% L0, normalize = FALSE)$loadings)
+all.equal(unname(L1b), unname(L1))    # TRUE
+\end{RCode}
+
+\subsection{斜交旋转：promax()}
+promax 允许因子之间相关。它返回的 \Verb|loadings| 是\textbf{模式矩阵} $P$（控制其他因子后的偏效应，用于命名），因子相关阵要从旋转矩阵算出，结构矩阵 $S=P\Phi$ 是变量与因子的简单相关：
+\begin{RCode}[R · promax（m = 4）]
+pm <- promax(L0, m = 4)
+P <- unclass(pm$loadings)                       # 模式矩阵
+Phi <- solve(t(pm$rotmat) %*% pm$rotmat)        # 因子相关阵 Φ = (T'T)^{-1}
+S <- P %*% Phi                                  # 结构矩阵
+diag(P %*% Phi %*% t(P))                        # 斜交时的共性方差
+\end{RCode}
+\begin{ROut}
+> round(P, 3)                       > round(S, 3)
+         Factor1 Factor2                      [,1]  [,2]
+gaelic     0.007   0.696            gaelic   0.400 0.700
+english    0.152   0.539            english  0.456 0.625
+history   -0.134   0.662            history  0.239 0.587
+arith      0.814  -0.047            arith    0.788 0.413
+algebra    0.744   0.018            algebra  0.754 0.438
+geometry   0.571   0.064            geometry 0.607 0.386
+> round(Phi, 3)
+      [,1]  [,2]
+[1,] 1.000 0.564
+[2,] 0.564 1.000
+\end{ROut}
+数学因子与文史因子相关 0.564。模式矩阵比 varimax 的结果“更干净”（交叉负荷接近 0），而结构矩阵的数都偏大，因为它把相关因子的间接作用也算了进去。斜交时共性方差要用 $\operatorname{diag}(P\Phi P^{\mathsf T})$，结果仍是 0.490、0.406……，与旋转前一致；\textbf{直接对模式矩阵求行平方和是错的}，往年上机题的参考答案就在这里出过错（练习 2）。
+
+\Verb|factanal(..., rotation = "promax")| 一步给出模式矩阵和 \Verb|Factor Correlations|；\Verb|psych::fa(rotate = "oblimin")| 是另一种斜交旋转（需要 GPArotation 包），本例给出因子相关 0.525。
+
+\subsection{因子得分：Bartlett 与回归法}
+因子是潜变量，得分只能估计。两种经典方法都可以用矩阵公式直接算，并与 \Verb|factanal(scores = )| 核对：
+\begin{RCode}[R · 742 人血压与体型]
+bb <- read.csv("data/bp_body742.csv"); Z <- scale(bb)
+m  <- factanal(bb, factors = 2, rotation = "varimax", scores = "Bartlett")
+L  <- unclass(m$loadings); Psi <- diag(m$uniquenesses)
+fb <- Z %*% t(solve(t(L) %*% solve(Psi) %*% L) %*% t(L) %*% solve(Psi))   # Bartlett
+mr <- factanal(bb, factors = 2, rotation = "varimax", scores = "regression")
+fr <- Z %*% solve(cor(bb)) %*% L                                            # 回归法 L'R^{-1}
+all.equal(unname(fb), unname(m$scores), tolerance = 1e-6)                  # TRUE
+\end{RCode}
+
+\begin{table}[htbp]
+\centering\small
+\caption{两种因子得分}
+\begin{tabular}{@{}p{2.4cm}p{4.8cm}p{6.6cm}@{}}
+\toprule
+方法 & 公式 & 性质\\
+\midrule
+Bartlett（加权最小二乘） & $\hat f=(L^{\mathsf T}\Psi^{-1}L)^{-1}L^{\mathsf T}\Psi^{-1}x^*$ & 条件无偏；本例两因子得分方差 1.059、1.007\\
+回归法（Thompson） & $\hat f=L^{\mathsf T} R^{-1}x^*=(I+L^{\mathsf T}\Psi^{-1}L)^{-1}L^{\mathsf T}\Psi^{-1}x^*$ & 向 0 收缩，方差小于 1（0.944、0.993）；预测误差最小\\
+\bottomrule
+\end{tabular}
+\TableNote{两种得分的前 6 人见脚本 §5.3；即使做了正交旋转，得分之间也不严格为 0 相关（本例 $\pm0.01$）。}
+\end{table}
+
+\subsection{总笔记例 6：主成分法 + varimax + 回归法得分}
+总笔记例 6 对同一份数据从相关阵出发用主成分法提取 2 个因子：
+\begin{RCode}[R · 主成分法因子分析]
+e  <- eigen(cor(bb)); round(e$values, 2); sum(e$values[1:2]) / 5
+Lp <- sweep(e$vectors[, 1:2], 2, sqrt(e$values[1:2]), `*`)
+Lv <- unclass(varimax(Lp)$loadings); Lv <- sweep(Lv, 2, sign(colSums(Lv)), `*`)
+score <- Z %*% solve(cor(bb)) %*% Lv          # 回归法得分系数 R^{-1}L
+psych::principal(bb, nfactors = 2, rotate = "varimax")   # 一步完成
+\end{RCode}
+\begin{ROut}
+[1] 3.09 1.25 0.34 0.19 0.12
+[1] 0.8687994
+> round(Lv, 3)
+     [,1]  [,2]
+ssy 0.188 0.893
+szy 0.232 0.878
+tz  0.949 0.127
+yw  0.935 0.127
+tw  0.928 0.133
+\end{ROut}
+
+\begin{resultbox}[写法]
+对 742 名正常人的 5 项指标作因子分析（KMO $=0.75$，Bartlett 检验 $\chi^2=2567$，$P<0.001$）。按特征值大于 1 保留 2 个公因子，累计解释 86.9\% 的方差；方差最大正交旋转后，第一因子在体重、腰围、臀围上的负荷为 0.93–0.95，命名为\emph{体型因子}；第二因子在收缩压、舒张压上的负荷为 0.88–0.89，命名为\emph{血压因子}。报告时写明提取方法（主成分法 / 主因子法 / 最大似然法）、旋转方法、负荷矩阵与共性方差，以及因子得分的计算方法。
+\end{resultbox}
+
+\begin{notebox}[易错：varimax 的结果可能“列顺序互换、符号相反”]
+旋转后第几个因子是“体型”、正负号是多少，取决于特征向量的符号和算法的迭代起点，不同软件、不同版本可能不一样。命名看负荷的内容而不是列号；需要时用 \Verb|sweep(L, 2, sign(colSums(L)), `*`)| 统一符号。
+\end{notebox}

@@ -1,0 +1,148 @@
+\chapter{glm() 工作流：分布族、连接函数与极大似然}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 1 章、第 2 章例 1 的计算部分　往年课堂代码：lm1.R　脚本：\texttt{scripts/01\_glm工作流\_分布族与极大似然.R}　数据：ami200（200 例急性心梗患者，分组频数）、adi30（往年作业一，30 例糖尿病患者）
+\end{studysource}
+
+
+\section{三要素：公式、分布族、连接函数}
+广义线性模型在 R 里只有一个函数 \Verb|glm()|，三件事交代清楚即可：因变量与自变量（公式）、因变量的条件分布（\Verb|family|）、均数与线性预测量之间的连接（\Verb|link|）。
+
+
+\tbltitle{表 2　常用分布族与典型连接}
+\begin{tabular}{p{3.2cm}p{4.4cm}p{3.0cm}p{3.4cm}}
+\toprule
+资料类型 & \Verb|family| & 典型连接 & 系数取指数后\\
+\midrule
+连续、近似正态 & \Verb|gaussian| & 恒等 \Verb|"identity"| & ——（即线性回归）\\
+二分类、比例 & \Verb|binomial| & \Verb|"logit"| & OR\\
+计数、率 & \Verb|poisson| & \Verb|"log"| & RR（率比）\\
+过离散计数 & \Verb|quasipoisson|、\Verb|MASS::glm.nb()| & \Verb|"log"| & RR\\
+正偏连续 & \Verb|Gamma| & \Verb|"inverse"|，常改用 \Verb|"log"| & 均数之比（log 连接时）\\
+\bottomrule
+\end{tabular}
+
+
+每个分布族对象都带着连接函数、反连接和方差函数，可以直接调用：\Verb|binomial()$linkfun(0.2)| 返回 $\log(0.2/0.8)=-1.386$，\Verb|binomial()$linkinv(0)| 返回 0.5，\Verb|poisson()$variance(3)| 返回 3。
+
+\section{二项资料的三种输入格式}
+总笔记例 1 的 200 例急性心梗（AMI）患者，只给出了 8 种协变量组合（休克 $x_1$、心衰 $x_2$、超过 12 小时 $x_3$）下的死亡与存活人数。二项资料在 R 里有三种等价写法：
+\begin{rcode}[R · 三种格式]
+f1 <- glm(cbind(dead, alive) ~ x1 + x2 + x3, family = binomial, data = grp)       # 分组：事件数、非事件数
+f2 <- glm(dead / (dead + alive) ~ x1 + x2 + x3, family = binomial,
+          weights = dead + alive, data = grp)                                     # 比例 + 权重
+ind <- ami[rep(seq_len(nrow(ami)), ami$n), c("x1", "x2", "x3", "y")]              # 展开成每人一行
+f3 <- glm(y ~ x1 + x2 + x3, family = binomial, data = ind)                        # 个体 0/1
+\end{rcode}
+\begin{routput}
+         (Intercept)     x1     x2     x3
+分组         -2.0858 1.1098 0.7028 0.9751
+比例加权     -2.0858 1.1098 0.7028 0.9751
+个体         -2.0858 1.1098 0.7028 0.9751
+> c(分组 = deviance(f1), 个体 = deviance(f3))
+      分组       个体
+  2.682098 222.616101
+> c(分组 = AIC(f1), 个体 = AIC(f3))
+     分组      个体
+ 37.24367 230.61610
+\end{routput}
+系数完全相同，但偏差与 AIC 不同：分组资料的“饱和模型”是 8 个格子各一个概率，个体资料的饱和模型是 200 人各一个概率，似然常数也不同。\textbf{比较两个嵌套模型时，偏差之差在两种格式下相同}（去掉 $x_3$ 都是 8.499），所以似然比检验不受影响；但 AIC、残差偏差不能跨格式比较。
+
+\section{IRLS：glm() 在算什么}
+\Verb|glm()| 用迭代加权最小二乘（IRLS，即 Fisher scoring）求极大似然估计。手写十几行就能复现：
+\begin{rcode}[R · IRLS 手算]
+X <- model.matrix(~ x1 + x2 + x3, data = grp); y <- grp$dead; m <- grp$dead + grp$alive
+beta <- c(0, 0, 0, 0)
+for (it in 1:8) {
+  eta <- drop(X %*% beta); p <- plogis(eta); mu <- m * p
+  W <- m * p * (1 - p)                    # 权重
+  z <- eta + (y - mu) / W                 # 工作因变量
+  beta_new <- drop(solve(t(X) %*% (W * X), t(X) %*% (W * z)))
+  if (max(abs(beta_new - beta)) < 1e-8) break
+  beta <- beta_new
+}
+sqrt(diag(solve(t(X) %*% (W * X))))      # 标准误 = 信息阵之逆的对角线开方
+\end{rcode}
+\begin{routput}
+第 1 次：-1.675851  0.886477  0.550883  0.730370
+第 2 次：-2.048565  1.089907  0.689615  0.951128
+第 3 次：-2.085503  1.109638  0.702732  0.974861
+第 4 次：-2.085845  1.109818  0.702847  0.975089
+第 5 次：-2.085845  1.109819  0.702847  0.975089
+(Intercept)          x1          x2          x3
+     0.3513      0.3485      0.3292      0.3440
+\end{routput}
+4 次迭代就收敛到 \Verb|coef(f1)|，标准误也与 \Verb|summary()| 相同。每一步就是一次加权最小二乘：权重是当前的方差，因变量是线性化后的“工作因变量”。
+
+\section{偏差、对数似然与信息准则}
+\begin{routput}[summary(f3) 的后半段]
+    Null deviance: 244.35  on 199  degrees of freedom
+Residual deviance: 222.62  on 196  degrees of freedom
+AIC: 230.62
+> logLik(f3); logLik(update(f3, . ~ 1))
+'log Lik.' -111.3081 (df=4)
+'log Lik.' -122.1729 (df=1)
+> BIC(f3)
+[1] 243.8094
+\end{routput}
+个体 0/1 资料的偏差就是 $-2\log L$。AIC $=230.62$、BIC $=243.81$、McFadden 伪 $R^2=1-(-111.308)/(-122.173)=0.089$，都与总笔记例 1 一致。
+
+\section{三种检验：Wald、似然比、比分}
+\begin{rcode}[R · 三种检验]
+summary(f3)$coefficients                     # Wald：z = b/SE
+anova(update(f3, . ~ 1), f3, test = "LRT")   # 整体似然比检验
+drop1(f3, test = "LRT")                      # 逐个变量的似然比检验
+anova(update(f3, . ~ x1 + x2), f3, test = "Rao")   # 比分检验 x3
+\end{rcode}
+\begin{routput}
+              Estimate Std. Error   z value     Pr(>|z|)
+(Intercept) -2.0858447  0.3512558 -5.938249 2.880823e-09
+x1           1.1098185  0.3484879  3.184668 1.449200e-03
+x2           0.7028466  0.3291858  2.135106 3.275236e-02
+x3           0.9750890  0.3439633  2.834863 4.584533e-03
+  Resid. Df Resid. Dev Df Deviance  Pr(>Chi)
+1       199     244.35
+2       196     222.62  3    21.73 7.425e-05 ***
+       Df Deviance    AIC     LRT Pr(>Chi)
+x1      1   232.98 238.98 10.3652 0.001284 **
+x2      1   227.20 233.20  4.5835 0.032281 *
+x3      1   231.12 237.12  8.4990 0.003553 **
+  Resid. Df Resid. Dev Df Deviance    Rao Pr(>Chi)
+2       196     222.62  1    8.499 8.3041 0.003955 **
+\end{routput}
+
+
+\tbltitle{表 3　三种检验在 R 里的写法}
+\begin{tabular}{p{2.2cm}p{5.6cm}p{6.0cm}}
+\toprule
+检验 & 写法 & 说明\\
+\midrule
+Wald & \Verb|summary(fit)| 的 z 与 P；$\chi^2=z^2$ & 只需拟合一次；小样本、大系数时不可靠\\
+似然比 & \Verb|anova(小, 大, test = "LRT")|、\Verb|drop1(fit, test = "LRT")| & 最推荐；多个哑变量的整体检验用它\\
+比分 & \Verb|anova(小, 大, test = "Rao")| & 只需拟合小模型；单个分组变量时即 Pearson $\chi^2$ / log-rank\\
+\bottomrule
+\end{tabular}
+
+\begin{studysource}
+注：整体检验的自由度是被检验的参数个数（不含截距）。本例 $G=21.73$，$df=3$，$P<0.001$。
+\end{studysource}
+
+
+\paragraph{置信区间。}\Verb|confint.default(fit)| 给 Wald 区间 $b\pm1.96\,\mathrm{SE}$；\Verb|confint(fit)| 给轮廓似然区间（会提示 \Verb|Waiting for profiling to be done...|），小样本时更准确。OR 的区间对两端取指数：\Verb|exp(cbind(OR = coef(fit), confint(fit)))|，本例休克 OR $=3.034$（1.542–6.079）。
+
+\section{正态分布 GLM 就是线性回归}
+往年作业一用 30 例糖尿病患者的数据，要求先做多重线性回归，再说明用 GLM 时如何设定分布和连接：
+\begin{rcode}[R · lm 与 gaussian glm]
+fl <- lm(ADI ~ BMI + DY + LEP + FPG, data = adi)
+fg <- glm(ADI ~ BMI + DY + LEP + FPG, family = gaussian, data = adi)
+rbind(lm = coef(fl), glm = coef(fg))
+c(sigma(fl)^2, summary(fg)$dispersion); c(deviance(fg), sum(resid(fl)^2))
+\end{rcode}
+\begin{routput}
+    (Intercept)     BMI      DY     LEP     FPG
+lm      58.1994 -1.0298 -0.1311 -0.8113 -0.5787
+glm     58.1994 -1.0298 -0.1311 -0.8113 -0.5787
+[1] 26.07822 26.07822
+[1] 651.9554 651.9554
+\end{routput}
+正态分布 + 恒等连接的 GLM 与 \Verb|lm()| 完全相同：离散参数 $\phi$ 就是残差均方，偏差就是残差平方和。区别在 \Verb|summary(glm)| 对正态族给 $t$ 检验，对二项、Poisson 族给 $z$ 检验（$\phi$ 固定为 1）。作业一的完整解答见第 10 章。

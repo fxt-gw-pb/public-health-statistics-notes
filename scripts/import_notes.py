@@ -39,6 +39,19 @@ COURSES = [
          downloads=[dict(label='下载原 PDF', href='./pdfs/rcode.pdf', filename='应用线性回归_R实操笔记.pdf'),
                     dict(label='下载 R 学习包', href='./downloads/rcode-kit.zip', filename='应用线性回归_R实操学习包.zip',
                          detail='代码 · 数据 · 作业脚本 · LaTeX 源文件')]),
+    # Written before the autumn-2026 course started, from the 2023 course code, past homework and exams.
+    dict(id='rmulti', title='应用多元分析 · R 实操', english='Applied Multivariate Analysis in R', pages=50,
+         description='主成分、因子、聚类与判别分析的 R 代码：怎么算、读哪几个数，再把往年上机题完整做一遍。',
+         topics=['主成分与综合评价', '因子分析与旋转', '系统聚类与 K 均值', '判别分析'], exercises={}, first=0, updated='2026-11-29',
+         downloads=[dict(label='下载原 PDF', href='./pdfs/rmulti.pdf', filename='应用多元分析_R实操笔记.pdf'),
+                    dict(label='下载 R 学习包', href='./downloads/rmulti-kit.zip', filename='应用多元分析_R实操学习包.zip',
+                         detail='代码 · 数据 · 往年上机题 · LaTeX 源文件')]),
+    dict(id='rglm', title='广义线性模型 · R 实操', english='Generalized Linear Models in R', pages=44,
+         description='Logistic 回归、生存分析、对数线性与计数模型的 R 代码，附往年四次作业与上机题的完整题解。',
+         topics=['Logistic 回归', 'KM 与 Cox 回归', '对数线性模型', 'Poisson 与负二项'], exercises={}, first=0, updated='2026-11-30',
+         downloads=[dict(label='下载原 PDF', href='./pdfs/rglm.pdf', filename='广义线性模型_R实操笔记.pdf'),
+                    dict(label='下载 R 学习包', href='./downloads/rglm-kit.zip', filename='广义线性模型_R实操学习包.zip',
+                         detail='代码 · 数据 · 往年作业与上机题 · LaTeX 源文件')]),
 ]
 
 

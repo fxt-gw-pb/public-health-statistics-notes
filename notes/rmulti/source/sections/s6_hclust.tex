@@ -1,0 +1,170 @@
+\section{聚类分析（一）：距离与系统聚类}
+\srcnote{总笔记：第 3 章 第 1–4 节，例 1（细菌）、例 2（服装标准）、例 3（裁判与体质）\quad 往年课堂代码：聚类分析程序(20230413).R、制定服装标准的聚类分析.R\quad 脚本：\texttt{scripts/06\_聚类分析\_距离与系统聚类.R}\quad 数据：body5、binary10、judges300、bacteria24、clothing\_r14、fitness742}
+
+\subsection{样品间距离：dist()}
+总笔记用 5 名学生的体重、胸围、往返跑演示各种距离。三个变量单位不同，先 \Verb|scale()|：
+\begin{RCode}[R · dist() 的几种 method]
+b5 <- read.csv("data/body5.csv"); da <- as.matrix(b5[, -1]); rownames(da) <- b5$id
+x <- scale(da)
+dist(x)                          # 欧氏距离（明氏 q = 2），默认
+dist(x, "manhattan")             # 绝对值距离（q = 1）
+dist(x, "maximum")               # 切比雪夫距离（q = ∞）
+dist(x, "minkowski", p = 3)      # 一般明氏距离
+dist(x, "canberra")              # 兰氏距离
+mahalanobis(da["c1", ], da["c2", ], cov(da))   # 平方马氏距离：用原始数据
+\end{RCode}
+\begin{ROut}
+> round(as.matrix(dist(x))[1:3, ], 3)
+      c1    c2    c3    c4    c5
+c1 0.000 2.409 2.430 2.822 0.583
+c2 2.409 0.000 1.081 3.010 2.413
+c3 2.430 1.081 0.000 3.487 2.576
+> c(euclid = ..., manhattan = ..., chebyshev = ..., canberra = ...)   # c1 与 c2 手算
+   euclid manhattan chebyshev  canberra
+ 2.409136  3.904914  1.981731  3.000000
+> mahalanobis(da["c1", ], da["c2", ], cov(da))
+[1] 6.381909
+\end{ROut}
+\Verb|dist()| 返回的是只存下三角的 \Verb|"dist"| 对象，要看完整矩阵用 \Verb|as.matrix()|。马氏距离已经用协方差阵扣除了量纲和相关，所以要用\textbf{原始}数据算，标准化与否结果相同；R 没有“马氏距离矩阵”的现成函数，脚本 §6.1 用 \Verb|outer()| 两两计算。
+
+\subsection{二值与分类指标}
+\begin{RCode}[R · Jaccard 与简单配合距离]
+bm <- as.matrix(read.csv("data/binary10.csv")[, -1])
+dist(bm, "binary")                              # Jaccard 距离：不计 (0,0) 配对
+as.dist(as.matrix(dist(bm, "manhattan")) / ncol(bm))   # 简单配合距离：计入 (0,0)
+\end{RCode}
+\Verb|method = "binary"| 就是 Jaccard 距离 $1-a/(a+b+c)$。c1 与 c2 只有 1 个 1-1 配对、3 个不一致，Jaccard 距离 $1-1/4=0.75$；c9 与 c10 全为 0，Jaccard 距离按定义取 0，而 c9 与任何有 1 的样品距离都是 1。“两人都没有某症状”算不算相似，决定了用 Jaccard 还是简单配合。
+
+裁判评分（8 位裁判给 300 名选手打分）可以把分数转成二值或等级再度量相似性：
+\begin{RCode}[R · 点相关与列联系数]
+jd <- read.csv("data/judges300.csv")
+ten <- jd[, 1:2] == 10; cor(ten)[1, 2]        # 是否打 10 分：phi 系数
+tab <- table(droplevels(g1), droplevels(g2))  # 分 4 档后的列联表（g1、g2 见脚本 §6.4）
+chi <- chisq.test(tab)$statistic; sqrt(chi / (chi + sum(tab)))   # 列联系数
+\end{RCode}
+\begin{ROut}
+[1] 0.6973531
+   chi           C
+228.2927211   0.6573682
+\end{ROut}
+往年课堂代码按 6–7、7–8、8–9、9–10 分四档，但 300 名选手里没有人得分低于 7，第一档是空的，\Verb|chisq.test()| 遇到全零的行列会返回 \Verb|NaN|。先用 \Verb|droplevels()| 去掉空档即可。
+
+\subsection{指标间相似系数：夹角余弦与相关系数}
+\begin{RCode}[R · 变量之间]
+cosine <- crossprod(da) / sqrt(outer(colSums(da^2), colSums(da^2)))   # 夹角余弦矩阵
+sqrt(1 - cosine^2)                     # 对应距离
+sqrt(1 - cor(da)^2)                    # Pearson 相关对应的距离
+\end{RCode}
+\begin{ROut}
+        weight  chest shuttle             weight  chest shuttle
+weight  1.0000 0.9963  0.9870    weight  0.0000 0.4799  0.9933
+chest   0.9963 1.0000  0.9919    chest   0.4799 0.0000  0.9981
+shuttle 0.9870 0.9919  1.0000    shuttle 0.9933 0.9981  0.0000
+\end{ROut}
+左边是夹角余弦，右边是 $\sqrt{1-r^2}$ 距离。夹角余弦不先减均数，正数数据之间几乎都接近 1（体重与往返跑 0.987），区分不出关系；Pearson 相关先中心化，体重与胸围 $r=0.877$、与往返跑几乎无关，距离 0.993。往年上机题（练习 3）指定用夹角余弦时，要清楚它和相关系数是两回事。
+
+\subsection{系统聚类：hclust()}
+\begin{RCode}[R · 类平均法与八种类间距离]
+hc <- hclust(dist(x), "average")
+hc$merge; round(hc$height, 3)
+plot(hc, hang = -1); rect.hclust(hc, 2)
+sapply(c("single", "complete", "average", "centroid", "median", "mcquitty", "ward.D2"),
+       function(m) cutree(hclust(dist(x), m), k = 2))
+\end{RCode}
+\begin{ROut}
+> hc$merge
+     [,1] [,2]
+[1,]   -1   -5
+[2,]   -2   -3
+[3,]    1    2
+[4,]   -4    3
+> round(hc$height, 3)
+[1] 0.583 1.081 2.457 2.896
+   single complete average centroid median mcquitty ward.D2
+c1      1        1       1        1      1        1       1
+c2      2        1       1        1      1        1       2
+c3      2        1       1        1      1        1       2
+c4      1        2       2        2      2        2       1
+c5      1        1       1        1      1        1       1
+\end{ROut}
+\Verb|$merge| 记录每一步合并了谁：负数是单个样品，正数是之前第几步形成的类。第 1 步 c1 与 c5 合并（距离 0.583），第 2 步 c2 与 c3（1.081），第 3 步把这两个类合并，最后并入 c4。分两类时，最短距离法和 Ward 法把 \{c2, c3\} 分出来，其余方法都把 c4 单独分出，类间距离的定义直接影响结果。
+
+\begin{table}[htbp]
+\centering\small
+\caption{hclust() 的 method 参数}
+\begin{tabular}{@{}lll@{}}
+\toprule
+课程名称 & method & 备注\\
+\midrule
+最短距离法 & \Verb|"single"| & 易出现“链状”\\
+最长距离法 & \Verb|"complete"| & hclust 的默认值\\
+类平均法 & \Verb|"average"| & \\
+重心法 & \Verb|"centroid"| & 理论上应输入平方欧氏距离 \Verb|dist(x)^2|\\
+中间距离法 & \Verb|"median"| & 同上\\
+简单平均法（McQuitty） & \Verb|"mcquitty"| & \\
+离差平方和法（Ward） & \Verb|"ward.D2"| & 输入欧氏距离；\Verb|"ward.D"| 应输入平方距离\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ward 法的高度。}\Verb|ward.D2| 给出的合并高度 $h$ 满足 $h^2/2=$ 合并引起的类内离差平方和增量。往年课堂代码手算“5 类减到 4 类时最小增量 0.17”，脚本 §6.5 枚举全部 10 种两两合并，1–5 合并的增量 0.170 最小，等于 $0.5826^2/2$。
+
+\subsection{Q 型聚类实例：24 株细菌}
+12 项脂肪酸都是百分含量，单位一致，不必标准化：
+\begin{RCode}[R · 细菌聚类与真实菌属对照]
+bac <- read.csv("data/bacteria24.csv"); Xb <- as.matrix(bac[, -1]); rownames(Xb) <- bac$name
+genus <- sub("[0-9]+$", "", bac$name)                 # 去掉编号得到菌属
+hb <- hclust(dist(Xb), "ward.D2")
+table(真实 = genus, 聚类 = cutree(hb, 4))
+cor(cophenetic(hb), dist(Xb))                          # 共表型相关
+\end{RCode}
+\begin{ROut}
+    聚类
+真实 1 2 3 4
+  CC 0 0 2 1
+  CJ 0 0 7 1
+  HP 4 5 0 0
+  XX 0 0 4 0
+[1] 0.9170126
+\end{ROut}
+幽门螺旋菌（HP）与其他三属完全分开（第 1、2 类），但 HP 内部又被拆成两类；空肠弯曲菌（CJ）、结肠弯曲菌（CC）和其他肠道杆菌（XX）大多落在第 3 类。仅凭脂肪酸谱能区分 HP 与非 HP，同属之下的细分则不可靠。共表型相关 0.917（类平均法 0.935）说明树状图较好地保留了原距离。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig4_dendro.pdf}
+\caption{（a）24 株细菌的 Ward 法树状图，叶标签颜色为真实菌属；（b）14 项身体指标以 $1-|r|$ 为距离的类平均法树状图，框出 3 类}
+\label{fig:dendro}
+\end{figure}
+
+\subsection{R 型聚类实例：服装标准与体质指标}
+只有相关矩阵时，用 \Verb|as.dist(1 - abs(R))| 构造距离：
+\begin{RCode}[R · 14 项身体指标]
+R14 <- as.matrix(read.csv("data/clothing_r14.csv", row.names = 1))
+hr <- hclust(as.dist(1 - abs(R14)), "average")
+split(rownames(R14), cutree(hr, 3))
+\end{RCode}
+\begin{ROut}
+$`1`
+[1] "颈椎点高" "坐姿颈椎点高" "前腰节高" "后腰节高" "总体高" "身高" "下体长"
+$`2`
+[1] "胸围" "颈围" "腰围" "臀围"
+$`3`
+[1] "总肩宽" "前胸宽" "后背宽"
+\end{ROut}
+三类正是总笔记所说的“纵向高度群”“围度群”和“肩背宽度群”（图 \ref{fig:dendro}b）。
+
+体质数据有 18 项指标，往年课堂代码用 $d=\sqrt{1-r^2}$ 与最长距离法聚类，再在每类挑一个代表变量：$R_i^2(J)$ 为该变量与同类其余变量 $r^2$ 的平均，取最大者。
+\begin{RCode}[R · 代表变量]
+rm18 <- cor(fit); cv <- hclust(as.dist(sqrt(1 - rm18^2)), "complete")
+grp <- cutree(cv, 4)
+rep_var <- function(J) {
+  v <- names(grp)[grp == J]; r2 <- rm18[v, v]^2; diag(r2) <- 0
+  sort(rowSums(r2) / (length(v) - 1), decreasing = TRUE)
+}
+round(rep_var(2), 3)
+\end{RCode}
+\begin{ROut}
+   tz    xw    tw    yw   szy   ssy    wl    bl    sg   fhl
+0.311 0.278 0.275 0.271 0.099 0.092 0.091 0.086 0.068 0.046
+\end{ROut}
+最大的一类包含 10 项形态与力量指标，体重的平均 $r^2$ 最高（0.311），是统计上最有代表性的变量。挑代表变量时还要考虑专业意义和测量成本；距离、聚类方法不同，分类会不同（练习 3 用夹角余弦 + Ward 法得到另一种划分），报告时写清两者。

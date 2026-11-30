@@ -13,9 +13,11 @@ import { LeaderboardPage } from './Leaderboard.jsx';
 const REPO = 'https://github.com/fxt-gw-pb/public-health-statistics-notes';
 const DEFAULT = DEFAULT_LEARNING;
 const asset = path => `${import.meta.env.BASE_URL}${path.replace(/^\.\//, '')}`;
+// R practice courses: one per concept course, no exercise sets.
+const R_COURSES = new Set(['rcode', 'rmulti', 'rglm']);
 // The R practice notes end with a reference appendix rather than an errata list.
-const kindName = (k, course) => k === 'exercises' ? '习题与解析' : k === 'appendix' ? (course === 'rcode' ? '速查与对照附录' : '勘误附录') : k === 'sources' ? '补充题来源' : '讲解笔记';
-const CourseIcon = ({ id, ...p }) => id === 'linear' ? <ChartNoAxesCombined {...p} /> : id === 'multivariate' ? <Network {...p} /> : id === 'rcode' ? <SquareTerminal {...p} /> : <Sigma {...p} />;
+const kindName = (k, course) => k === 'exercises' ? '习题与解析' : k === 'appendix' ? (R_COURSES.has(course) ? '速查与对照附录' : '勘误附录') : k === 'sources' ? '补充题来源' : '讲解笔记';
+const CourseIcon = ({ id, ...p }) => id === 'linear' ? <ChartNoAxesCombined {...p} /> : id === 'multivariate' ? <Network {...p} /> : R_COURSES.has(id) ? <SquareTerminal {...p} /> : <Sigma {...p} />;
 const CN_DIGITS = ['零','一','两','三','四','五','六','七','八','九','十'];
 const courseCountText = n => `${CN_DIGITS[n] ?? n}门课程`;
 // Courses without exercise sets (the R practice notes) stay out of the challenge mode.
@@ -23,7 +25,7 @@ const quizOnly = m => ({ ...m, courses: m.courses.filter(c => c.questionCount > 
 const codeCountOf = (m, id) => m.chapters.filter(d => d.course === id).reduce((n, d) => n + (d.codeCount || 0), 0);
 // Original files offered on a course page; the three study notes only have their PDF.
 const downloadsOf = c => c.downloads || [{ label: '下载原 PDF', href: c.pdf, filename: `${c.title}_总笔记.pdf` }];
-// Bidirectional jump links between linear regression concept chapters and R practice chapters.
+// Bidirectional jump links between concept chapters and their R practice chapters.
 const CODE_LINKS = {
   'linear-lec1': { heading: '配套 R 实操', items: [{ id: 'rcode-lec0', label: '学习包结构与用法' }, { id: 'rcode-lec1', label: 'R 工作流与数据处理' }] },
   'linear-lec2': { heading: '配套 R 实操', items: [{ id: 'rcode-lec2', label: '多重回归拟合与解读' }, { id: 'rcode-lec3', label: '假设检验与变量筛选' }, { id: 'rcode-lec9', label: '作业一题解与代码' }] },
@@ -38,6 +40,36 @@ const CODE_LINKS = {
   'rcode-lec6': { heading: '对应统计原理', items: [{ id: 'linear-lec4', label: '第 4 章 一般线性模型' }] },
   'rcode-lec7': { heading: '对应统计原理', items: [{ id: 'linear-lec4', label: '第 4 章 协方差分析' }] },
   'rcode-lec8': { heading: '对应统计原理', items: [{ id: 'linear-lec5', label: '第 5 章 重复测量资料方差分析' }] },
+  'multivariate-lec1': { heading: '配套 R 实操', items: [{ id: 'rmulti-lec1', label: '矩阵与马氏距离' }, { id: 'rmulti-lec2', label: '主成分分析' }, { id: 'rmulti-lec3', label: '综合评价与主成分回归' }, { id: 'rmulti-lec10', label: '往年上机题' }] },
+  'multivariate-lec2': { heading: '配套 R 实操', items: [{ id: 'rmulti-lec4', label: '因子模型与参数估计' }, { id: 'rmulti-lec5', label: '因子旋转与因子得分' }, { id: 'rmulti-lec10', label: '满意度因子分析' }] },
+  'multivariate-lec3': { heading: '配套 R 实操', items: [{ id: 'rmulti-lec6', label: '距离与系统聚类' }, { id: 'rmulti-lec7', label: 'K 均值聚类' }, { id: 'rmulti-lec10', label: '往年上机题' }] },
+  'multivariate-lec4': { heading: '配套 R 实操', items: [{ id: 'rmulti-lec8', label: '距离判别与 Fisher 判别' }, { id: 'rmulti-lec9', label: 'Bayes 判别、LDA 与 QDA' }, { id: 'rmulti-lec10', label: '往年上机题' }] },
+  'rmulti-lec1': { heading: '对应统计原理', items: [{ id: 'multivariate-lec1', label: '第 1 章 主成分分析' }, { id: 'multivariate-lec4', label: '第 4 章 判别分析' }] },
+  'rmulti-lec2': { heading: '对应统计原理', items: [{ id: 'multivariate-lec1', label: '第 1 章 主成分分析' }] },
+  'rmulti-lec3': { heading: '对应统计原理', items: [{ id: 'multivariate-lec1', label: '第 1 章 主成分应用' }] },
+  'rmulti-lec4': { heading: '对应统计原理', items: [{ id: 'multivariate-lec2', label: '第 2 章 因子分析' }] },
+  'rmulti-lec5': { heading: '对应统计原理', items: [{ id: 'multivariate-lec2', label: '第 2 章 因子旋转与得分' }] },
+  'rmulti-lec6': { heading: '对应统计原理', items: [{ id: 'multivariate-lec3', label: '第 3 章 聚类分析' }] },
+  'rmulti-lec7': { heading: '对应统计原理', items: [{ id: 'multivariate-lec3', label: '第 3 章 大样本快速聚类' }] },
+  'rmulti-lec8': { heading: '对应统计原理', items: [{ id: 'multivariate-lec4', label: '第 4 章 判别分析' }] },
+  'rmulti-lec9': { heading: '对应统计原理', items: [{ id: 'multivariate-lec4', label: '第 4 章 Bayes 判别' }] },
+  'glm-lec1': { heading: '配套 R 实操', items: [{ id: 'rglm-lec0', label: '学习包结构与用法' }, { id: 'rglm-lec1', label: 'glm() 工作流与三种检验' }, { id: 'rglm-lec10', label: '作业一题解' }] },
+  'glm-lec2': { heading: '配套 R 实操', items: [{ id: 'rglm-lec2', label: '二分类 Logistic' }, { id: 'rglm-lec3', label: '模型评价与变量筛选' }, { id: 'rglm-lec4', label: '条件 Logistic' }, { id: 'rglm-lec10', label: '作业二题解' }] },
+  'glm-lec3': { heading: '配套 R 实操', items: [{ id: 'rglm-lec5', label: '多分类与有序 Logistic' }, { id: 'rglm-lec3', label: '模型评价与变量筛选' }] },
+  'glm-lec4': { heading: '配套 R 实操', items: [{ id: 'rglm-lec6', label: '生存率估计与曲线比较' }, { id: 'rglm-lec10', label: '作业三题解' }] },
+  'glm-lec5': { heading: '配套 R 实操', items: [{ id: 'rglm-lec7', label: 'Cox 回归' }, { id: 'rglm-lec10', label: '作业三·上机题' }] },
+  'glm-lec6': { heading: '配套 R 实操', items: [{ id: 'rglm-lec8', label: '对数线性模型' }, { id: 'rglm-lec10', label: '作业四题解' }] },
+  'glm-lec7': { heading: '配套 R 实操', items: [{ id: 'rglm-lec9', label: 'Poisson 与负二项回归' }, { id: 'rglm-lec10', label: '作业四题解' }] },
+  'glm-lec8': { heading: '配套 R 实操', items: [{ id: 'rglm-lec10', label: '往年作业与上机题' }] },
+  'rglm-lec1': { heading: '对应统计原理', items: [{ id: 'glm-lec1', label: '第 1 章 广义线性模型基本概念' }] },
+  'rglm-lec2': { heading: '对应统计原理', items: [{ id: 'glm-lec2', label: '第 2 章 Logistic 回归（一）' }] },
+  'rglm-lec3': { heading: '对应统计原理', items: [{ id: 'glm-lec2', label: '第 2 章 拟合优度与模型评价' }, { id: 'glm-lec3', label: '第 3 章 Logistic 的正确应用' }] },
+  'rglm-lec4': { heading: '对应统计原理', items: [{ id: 'glm-lec2', label: '第 2 章 条件 Logistic 回归' }] },
+  'rglm-lec5': { heading: '对应统计原理', items: [{ id: 'glm-lec3', label: '第 3 章 Logistic 回归（二）' }] },
+  'rglm-lec6': { heading: '对应统计原理', items: [{ id: 'glm-lec4', label: '第 4 章 生存分析（一）' }] },
+  'rglm-lec7': { heading: '对应统计原理', items: [{ id: 'glm-lec5', label: '第 5 章 生存分析（二）' }] },
+  'rglm-lec8': { heading: '对应统计原理', items: [{ id: 'glm-lec6', label: '第 6 章 对数线性模型' }] },
+  'rglm-lec9': { heading: '对应统计原理', items: [{ id: 'glm-lec7', label: '第 7 章 泊松回归与负二项回归' }] },
 };
 function readLearning() {
   try { return normalizeLearning(JSON.parse(localStorage.getItem('ph-statistics-learning-v1'))); }
@@ -172,7 +204,7 @@ function Reader({meta,manifest:m,route,learning:s,setLearning,toggle,toast}) {
   const attempted=chapter?.questions.filter(q=>q.quiz&&q.quiz.options.some(o=>o.value===s.quizAnswers[`${meta.id}:${q.id}`])).length||0;
   return <div className="reader-page"><div className="reading-progress" style={{'--progress':progress}}/><div className="reader-layout"><div className="reader-main"><div className="reader-heading"><div className="chapter-eyebrow"><span className="course-dot" data-course={course.id}/>{course.title}<span>·</span>{meta.kind==='appendix'||meta.kind==='sources'?'附录':`第 ${meta.number} 章`}</div><h1>{meta.title}</h1><div className="reader-meta"><span><BookOpen size={15}/>{kindName(meta.kind,meta.course)}</span>{meta.questionCount>0&&<span><ClipboardList size={15}/>{meta.questionCount} 道习题</span>}<span className="reader-source-date">笔记更新于 {(course?.updated||m.sourceUpdated).replaceAll('-','.')}</span></div></div>
     <div className="reader-toolbar"><div className="reader-tabs"><a className={meta.kind!=='exercises'?'active':''} href={meta.kind==='exercises'&&related?chapterHref(related.id):chapterHref(meta.id)}><BookOpen size={16}/>{meta.kind==='appendix'||meta.kind==='sources'?kindName(meta.kind,meta.course):'讲解笔记'}</a>{(meta.kind==='exercises'||related)&&<a className={meta.kind==='exercises'?'active':''} href={meta.kind==='exercises'?chapterHref(meta.id):chapterHref(related.id)}><ClipboardList size={16}/>习题与解析{meta.kind!=='exercises'&&<span>{related.questionCount}</span>}</a>}</div><button className={`bookmark-button ${saved?'saved':''}`} aria-pressed={saved} onClick={()=>{toggle('bookmarks',meta.id);toast(saved?'已取消收藏':'已收藏本章');}}><Bookmark size={16} fill={saved?'currentColor':'none'}/>{saved?'已收藏':'收藏本章'}</button></div>
-    {CODE_LINKS[meta.id]&&<div className="code-bridge" role="region" aria-label={CODE_LINKS[meta.id].heading}><span className="code-bridge-label">{meta.course==='linear'?<SquareTerminal size={15}/>:<BookOpen size={15}/>}{CODE_LINKS[meta.id].heading}</span><div className="code-bridge-links">{CODE_LINKS[meta.id].items.map(item=><a key={item.id+item.label} className="code-bridge-pill" href={chapterHref(item.id)}>{item.label}<ChevronRight size={14}/></a>)}</div></div>}
+    {CODE_LINKS[meta.id]&&<div className="code-bridge" role="region" aria-label={CODE_LINKS[meta.id].heading}><span className="code-bridge-label">{!R_COURSES.has(meta.course)?<SquareTerminal size={15}/>:<BookOpen size={15}/>}{CODE_LINKS[meta.id].heading}</span><div className="code-bridge-links">{CODE_LINKS[meta.id].items.map(item=><a key={item.id+item.label} className="code-bridge-pill" href={chapterHref(item.id)}>{item.label}<ChevronRight size={14}/></a>)}</div></div>}
     {meta.kind==='exercises'&&<div className="exercise-toolbar"><div className="exercise-progress"><span>已掌握 <strong>{mastered}</strong> / {meta.questionCount} 道</span>{meta.choiceCount>0&&<span>选择题已答 <strong>{attempted}</strong> / {meta.choiceCount} 道</span>}</div><button onClick={()=>{root.current?.querySelectorAll('details.answer').forEach(d=>{d.open=!allAnswers;});setAllAnswers(x=>!x);}}>{allAnswers?'收起全部解析':'展开全部解析'}</button></div>}
     <div className="mobile-reader-tools"><button onClick={()=>setTocOpen(x=>!x)}><List size={17}/>本章目录</button><FontControls s={s} setLearning={setLearning}/></div>
     {error?<div className="empty-state"><FileText size={32}/><h2>章节未能加载</h2><p>{error}</p><button className="secondary-button" onClick={()=>setAttempt(x=>x+1)}><RotateCcw size={16}/>重试</button></div>:!chapter?<div className="reader-loading" aria-live="polite">正在加载章节…</div>:<><article className={`note-content ${meta.kind}`} ref={root} style={{'--reading-font':`${s.fontSize}px`}} onClick={click} dangerouslySetInnerHTML={{__html:chapter.html}}/><div className="chapter-complete"><div><CheckCircle2 size={24}/><strong>{complete?'这一章已读完':'读完这一章了'}</strong><p>{complete?'可以继续下一章，或回看需要巩固的内容。':'标记已读，记录你的学习进度。'}</p></div><button className={complete?'secondary-button':'primary-button'} aria-pressed={complete} onClick={markRead}><Check size={17}/>{complete?'已标记读完':'标记已读'}</button></div><div className="chapter-pagination"><a href={previous?chapterHref(previous.id):`#/course/${course.id}`}><span>{previous?<><ChevronLeft size={15}/>上一章</>:'课程目录'}</span><strong>{previous?.title||course.title}</strong></a><a href={next?chapterHref(next.id):related?chapterHref(related.id):`#/course/${course.id}`}><span>{next?<>下一章<ChevronRight size={15}/></>:related?meta.kind==='exercises'?'返回讲解':'配套练习':'回到课程'}</span><strong>{next?.title||related?.title||course.title}</strong></a></div></>}

@@ -1,0 +1,134 @@
+\section{聚类分析（二）：K 均值聚类}
+\srcnote{总笔记：第 3 章 第 5 节，例 4（300 例耳朵测量）\quad 往年课堂代码：聚类分析程序(20230413).R 末段\quad 脚本：\texttt{scripts/07\_K均值聚类.R}\quad 数据：ear300}
+
+\subsection{准备：选变量、标准化}
+耳朵数据有 EC 耳长、EK 耳宽、EZ 耳外展距（cm）、EI 耳指数、AI 外展指数（\%）五个连续变量，EX 耳型、ECX 耳垂型、G 是分类变量，不能放进依赖欧氏距离和均值的 K 均值。五个变量方差相差悬殊（AI 97.0，EC 0.29），必须先标准化：
+\begin{RCode}[R · 读入与标准化]
+ear <- read.csv("data/ear300.csv")
+vars <- c("EC", "EK", "EZ", "EI", "AI")
+round(cov(ear[, vars]), 4)
+db <- scale(ear[, vars])
+\end{RCode}
+
+\subsection{指定初始中心：kmeans(centers = 矩阵)}
+总笔记例 4 按每个变量的 10\%、25\%、50\%、75\%、90\% 百分位数构造 5 个初始中心。\Verb|centers| 给一个数字就是随机选初值，给一个矩阵就是指定初值：
+\begin{RCode}[R · k = 5，百分位初值]
+init <- apply(db, 2, quantile, probs = c(.10, .25, .50, .75, .90))
+km5 <- kmeans(db, centers = init)
+km5$size; round(km5$centers, 4); km5$cluster[1:30]
+c(W = km5$tot.withinss, B = km5$betweenss, T = km5$totss); km5$betweenss / km5$totss
+\end{RCode}
+\begin{ROut}
+> km5$size
+[1] 24 87 73 50 66
+> round(km5$centers, 4)
+       EC      EK      EZ      EI      AI
+1 -0.6816 -1.8945 -0.0275 -1.3445  1.1618
+2 -0.3703  0.0844 -1.1338  0.4532 -1.1060
+3 -0.7493 -0.3133  0.2610  0.4247  0.3816
+4  0.7633  1.3778  0.4844  0.6031 -0.2734
+5  0.9865 -0.1197  0.8489 -1.0352  0.8206
+> km5$cluster[1:30]
+ [1] 4 3 3 5 5 3 3 2 3 4 2 1 3 5 5 3 3 5 2 5 3 5 4 2 3 3 1 5 1 3
+        W         B         T
+ 610.6925  884.3075 1495.0000
+[1] 0.59151
+\end{ROut}
+五类例数、标化中心和前 30 例的归类与总笔记表“五类的样本数与标化中心”“300 例样本的类别归属”完全相同。标准化后总平方和 $T=(n-1)p=299\times5=1495$，类间占比 $B/T=59.2\%$。
+
+\begin{table}[htbp]
+\centering\small
+\caption{kmeans() 返回值}
+\begin{tabular}{@{}p{5.0cm}p{4.6cm}p{4.4cm}@{}}
+\toprule
+元素 & 含义 & 备注\\
+\midrule
+\Verb|$cluster| & 每个样品的类号 & 类号本身没有顺序含义\\
+\Verb|$centers| & 类中心 & 标准化尺度，要还原\\
+\Verb|$size| & 各类例数 & \\
+\Verb|$withinss|、\Verb|$tot.withinss| & 各类 / 总的类内平方和 $W$ & 优化目标：越小越好\\
+\Verb|$betweenss|、\Verb|$totss| & 类间平方和 $B$、总平方和 $T$ & $T=W+B$\\
+\Verb|$iter| & 迭代次数 & 默认最多 10 次（\Verb|iter.max|）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{随机初值的不稳定与 nstart}
+只给类数时，\Verb|kmeans()| 随机抽 $k$ 个点作初值，每次运行可能停在不同的局部最优：
+\begin{RCode}[R · 三次随机初值，再用 50 套择优]
+set.seed(1); a <- kmeans(db, 4); set.seed(2); b <- kmeans(db, 4); set.seed(3); c <- kmeans(db, 4)
+c(a$tot.withinss, b$tot.withinss, c$tot.withinss)    # 695.55 694.21 696.01
+set.seed(2023); best <- kmeans(db, 5, nstart = 50)
+c(best$tot.withinss, km5$tot.withinss)
+\end{RCode}
+\begin{ROut}
+[1] 610.6821 610.6925
+\end{ROut}
+三次 $k=4$ 的 $W$ 各不相同，分组也对不上。\Verb|nstart = 50| 跑 50 套随机初值、保留 $W$ 最小的一套，结果与百分位初值的解几乎相同（只有 4 例归属不同）。\textbf{需要可重复的结果时一定要 \Verb|set.seed()|}，并写明 \Verb|nstart|。
+
+\subsection{类数怎么定}
+\begin{RCode}[R · 肘部法与平均轮廓系数]
+library(cluster)
+res <- t(sapply(2:8, function(k) {
+  fit <- kmeans(db, k, nstart = 50)
+  c(k = k, W = fit$tot.withinss, BT = fit$betweenss / fit$totss,
+    sil = mean(silhouette(fit$cluster, dist(db))[, "sil_width"]))
+}))
+\end{RCode}
+\begin{ROut}
+     k        W    BT   sil
+[1,] 2 1039.666 0.305 0.290
+[2,] 3  835.427 0.441 0.252
+[3,] 4  694.214 0.536 0.263
+[4,] 5  610.682 0.592 0.264
+[5,] 6  545.039 0.635 0.256
+[6,] 7  495.629 0.668 0.259
+[7,] 8  458.034 0.694 0.242
+\end{ROut}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig5_kmeans.pdf}
+\caption{耳朵数据 $k=2$–8 的 K 均值结果：（a）类间占比平缓上升，没有明显肘部；（b）平均轮廓系数始终在 0.25 上下}
+\label{fig:kmeans}
+\end{figure}
+
+$B/T$ 一路平缓爬升，没有肘部；平均轮廓系数都在 0.24–0.29，属于“结构很弱”。对照一下：在单位正方形里均匀撒 100 个毫无结构的随机点硬分 3 类，$B/T$ 也有 65.1\%、轮廓系数 0.404（脚本 §7.4）。所以 $B/T$ 高不能证明数据里有天然类别。耳朵形态本来是连续渐变的，选 $k=5$ 的依据是临床需要 5 种代表性耳模。
+
+\subsection{还原原量纲与代表性病例}
+\begin{RCode}[R · 原量纲类中心与离中心最近的病例]
+mu <- attr(db, "scaled:center"); s <- attr(db, "scaled:scale")
+orig <- sweep(sweep(km5$centers, 2, s, `*`), 2, mu, `+`)     # 等价于按类求原始均数
+rep_id <- sapply(1:5, function(l) {
+  idx <- which(km5$cluster == l)
+  idx[which.min(rowSums(sweep(db[idx, , drop = FALSE], 2, km5$centers[l, ])^2))]
+})
+cbind(类 = 1:5, 编号 = rep_id, ear[rep_id, vars])
+\end{RCode}
+\begin{ROut}
+   n   EC   EK   EZ    EI    AI
+1 24 5.94 2.68 1.88 45.33 70.56
+2 87 6.11 3.24 1.56 53.20 48.22
+3 73 5.91 3.13 1.97 53.07 62.87
+4 50 6.71 3.61 2.03 53.85 56.42
+5 66 6.83 3.18 2.14 46.68 67.20
+    类 编号  EC  EK  EZ       EI       AI
+68   1   68 6.1 2.8 1.9 45.90164 67.85714
+260  2  260 6.2 3.3 1.6 53.22581 48.48485
+84   3   84 5.9 3.1 2.0 52.54237 64.51613
+93   4   93 6.9 3.7 2.0 53.62319 54.05405
+15   5   15 6.7 3.2 2.1 47.76119 65.62500
+\end{ROut}
+5 个代表病例 68、260、84、93、15 与总笔记完全一致。原量纲中心用 \Verb|scale()| 存下的 \Verb|"scaled:center"| 和 \Verb|"scaled:scale"| 两个属性还原，比重新计算均数和标准差更不容易出错。
+
+\subsection{系统聚类与 K 均值的组合}
+\begin{RCode}[R · Ward 定初值，K 均值微调]
+hw <- hclust(dist(db), "ward.D2")
+cent0 <- apply(db, 2, function(v) tapply(v, cutree(hw, 5), mean))
+km_w <- kmeans(db, centers = cent0)
+\end{RCode}
+Ward 法分 5 类的类内平方和为 663.6，以它的类中心为初值再做 K 均值降到 614.7。这是大样本常用的组合：系统聚类看结构、定类数和初值，K 均值负责把分组调到局部最优。最后用 \Verb|table(耳型 = ear$EX, 聚类 = km5$cluster)| 看聚类与临床耳型的对应：五类在各种耳型中都有分布，说明按测量值聚出的类与按外观定的耳型不是一回事。
+
+\begin{resultbox}[写法]
+对 300 例耳朵的 5 项指标标准化后作 K 均值聚类，以各变量 5 个百分位数为初始中心，$k=5$，类间平方和占总平方和的 59.2\%，平均轮廓系数 0.26，提示耳形呈连续分布、分类结构较弱。五类例数为 24、87、73、50、66，原量纲中心与代表病例见上表。$k$ 的选择依据临床需要而非数据中存在自然分群。
+\end{resultbox}

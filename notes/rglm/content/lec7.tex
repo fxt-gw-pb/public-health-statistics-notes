@@ -1,0 +1,153 @@
+\chapter{生存分析（二）：Cox 比例风险回归}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 5 章，例 3 的单因素 Cox、例 5–8　脚本：\texttt{scripts/07\_Cox回归.R}　数据：gastric30、lung40（往年作业三 survivalhomework1）、uis628（2019 年上机题数据 2）
+\end{studysource}
+
+
+\section{coxph() 的输出}
+\begin{rcode}[R · 单因素 Cox]
+c1 <- coxph(Surv(time, status) ~ size, data = ga)
+summary(c1)
+\end{rcode}
+\begin{routput}
+  n= 30, number of events= 21
+       coef exp(coef) se(coef)     z Pr(>|z|)
+size 1.2752    3.5793   0.5242 2.433    0.015 *
+     exp(coef) exp(-coef) lower .95 upper .95
+size     3.579     0.2794     1.281     9.999
+Concordance= 0.654  (se = 0.055 )
+Likelihood ratio test= 6.18  on 1 df,   p=0.01
+Wald test            = 5.92  on 1 df,   p=0.01
+Score (logrank) test = 6.71  on 1 df,   p=0.01
+\end{routput}
+与总笔记表“例 3 胃癌资料单因素 Cox 回归”逐位一致。
+
+
+\tbltitle{表 7　summary(coxph) 该读的数}
+\begin{tabular}{p{3.4cm}p{5.0cm}p{5.4cm}}
+\toprule
+输出 & 含义 & 取出来的写法\\
+\midrule
+coef、se(coef)、z、Pr & 回归系数 $\beta$ 及 Wald 检验 & \Verb|summary(fit)$coefficients|\\
+exp(coef)、lower/upper .95 & HR 及其 95\% CI & \Verb|summary(fit)$conf.int|\\
+exp(-coef) & 反向比较的 HR & $1/\mathrm{HR}$\\
+Concordance & C 指数（区分度） & \Verb|fit$concordance["concordance"]|\\
+三种整体检验 & 似然比、Wald、比分 & \Verb|$logtest|、\Verb|$waldtest|、\Verb|$sctest|\\
+\bottomrule
+\end{tabular}
+
+\begin{studysource}
+注：Cox 模型没有截距，基线风险 $h_0(t)$ 不估计参数；n 与事件数要一起报告，事件数才是决定检验效能的量。
+\end{studysource}
+
+
+比分检验 6.71 与第 6 章的 log-rank 6.77 略有差别，原因是 24、29 月有并列死亡。\Verb|coxph()| 默认用 Efron 法处理并列，可改 \Verb|ties = "breslow"|（6.64，SAS 默认）或 \Verb|"exact"|。
+
+\section{多因素 Cox：往年作业三}
+40 例肺癌患者接受标准或试验疗法，记录年龄、病程和病理类型（1 鳞状、2 小细胞、3 腺、4 大细胞）。
+\begin{rcode}[R · log-rank 与多因素 Cox]
+lu$type <- factor(lu$type, labels = c("鳞状", "小细胞", "腺", "大细胞"))
+survdiff(Surv(time, status) ~ treat, data = lu)
+cx <- coxph(Surv(time, status) ~ treat + age + coursetime + type, data = lu)
+summary(cx)
+anova(update(cx, . ~ . - type), cx)        # 病理类型的整体检验
+\end{rcode}
+\begin{routput}
+         N Observed Expected (O-E)^2/E (O-E)^2/V
+treat=0 21       20     16.8     0.622      1.22
+treat=1 19       17     20.2     0.515      1.22
+ Chisq= 1.2  on 1 degrees of freedom, p= 0.3
+                 coef  exp(coef)   se(coef)      z Pr(>|z|)
+treat      -0.6137786  0.5413017  0.4075214 -1.506  0.13203
+age        -0.0007346  0.9992657  0.0191522 -0.038  0.96940
+coursetime  0.0172797  1.0174299  0.0128550  1.344  0.17888
+type小细胞  0.4884153  1.6297315  0.5315127  0.919  0.35814
+type腺      1.6833729  5.3836842  0.6147664  2.738  0.00618 **
+type大细胞  0.2642134  1.3024061  0.4701351  0.562  0.57412
+Concordance= 0.638  (se = 0.059 )
+Likelihood ratio test= 9.96  on 6 df,   p=0.1
+Wald test            = 10.28  on 6 df,   p=0.1
+Score (logrank) test = 11.23  on 6 df,   p=0.08
+    loglik  Chisq Df Pr(>|Chi|)
+1 -100.698
+2  -97.365 6.6654  3    0.08336 .
+\end{routput}
+调整年龄、病程和病理类型后，试验疗法的 HR 为 0.541（95\% CI 0.244–1.203），$P=0.13$；腺癌相对鳞状癌 HR 5.38（1.61–17.96）。病理类型作为整体只有 $P=0.083$：单个哑变量显著不等于整个分类变量显著。与总笔记作业三的复算一致。
+
+\section{比例风险假定的检查}
+\begin{rcode}[R · cox.zph 与 log(-log S) 图]
+zp <- cox.zph(cx); zp
+plot(zp[1]); abline(h = coef(cx)[1], lty = 2)                 # treat 的 Schoenfeld 残差
+plot(survfit(Surv(time, status) ~ treat, data = lu), fun = "cloglog")
+\end{rcode}
+\begin{routput}
+            chisq df    p
+treat      0.1006  1 0.75
+age        0.0426  1 0.84
+coursetime 0.1124  1 0.74
+type       5.8352  3 0.12
+GLOBAL     6.0424  6 0.42
+\end{routput}
+\Verb|cox.zph()| 检验每个变量的标化 Schoenfeld 残差是否随时间变化，$P>0.05$ 表示未发现违背比例风险的证据（不是证明成立）。分类变量给出整体检验（type 3 个自由度）。
+
+
+\includegraphics{fig4_ph.pdf}
+
+\figtitle{图 4　作业三的比例风险检查：（a）两组 $\log(-\log\hat S)$ 曲线，大致平行即符合 PH；（b）treat 的标化 Schoenfeld 残差及平滑曲线，虚线为 Cox 模型的系数}
+
+
+\section{违背 PH 时的处理}
+\begin{rcode}[R · 分层、时依系数与计数过程格式]
+coxph(Surv(time, status) ~ treat + age + coursetime + strata(type), data = lu)   # 分层 Cox
+coxph(Surv(time, status) ~ treat + tt(treat) + age + coursetime + type, data = lu,
+      tt = function(x, t, ...) x * log(t))                                       # 时依系数
+# 时依协变量：每人拆成若干 (start, stop] 段
+coxph(Surv(start, stop, status) ~ relapse + ..., data = 计数过程数据)
+\end{rcode}
+\begin{itemize}
+\item \textbf{分层}：违背 PH 的是需要调整的混杂变量时，按它分层，每层一个基线风险，但不再估计它的 HR。本例按病理类型分层后，治疗的 HR 为 0.531。
+\item \textbf{时依系数}：关心的暴露本身违背 PH 时，加 \Verb|tt()| 项让 HR 随时间变化。本例 \Verb|tt(treat)| 的系数 $-0.160$，$P=0.51$，治疗效应不随 $\log t$ 改变。
+\item \textbf{时依协变量}：随访中才发生的事件（如复发）不能当作基线变量，否则会产生不朽时间偏倚。要拆成计数过程格式，例如第 4 号患者第 6 月复发、第 10 月死亡，写成 $(0,6]$ relapse = 0 与 $(6,10]$ relapse = 1 两行。
+\end{itemize}
+
+\section{预后指数与个体生存率}
+\begin{rcode}[R · 预测]
+predict(cx, type = "lp")              # 预后指数 PI（R 默认减去各协变量均数）
+nd <- data.frame(treat = 0:1, age = 60, coursetime = 5, type = factor("鳞状", levels = levels(lu$type)))
+summary(survfit(cx, newdata = nd), times = c(90, 180, 365))
+\end{rcode}
+\begin{routput}
+ time n.risk n.event survival1 survival2
+   90     19      21     0.600     0.758
+  180     10       7     0.381     0.594
+  365      3       6     0.138     0.343
+\end{routput}
+两名 60 岁、病程 5 个月的鳞状细胞癌患者，接受标准疗法与试验疗法的预测 1 年生存率分别为 0.138 与 0.343。\Verb|predict(type = "lp")| 默认以样本均数为中心，与 SPSS 等软件的 PI 可能相差一个常数，比较时注意。
+
+\section{2019 年上机题：戒毒方式与复吸时间}
+\begin{rcode}[R · UIS 数据]
+uis <- na.omit(read.csv("data/uis628.csv")); nrow(uis); sum(uis$censor)   # 610 人、495 次复吸
+cu <- coxph(Surv(time, censor) ~ factor(treat) + age + ndrugtx + factor(site) + factor(herco), data = uis)
+summary(cu)$conf.int; cox.zph(cu)
+\end{rcode}
+\begin{routput}
+               exp(coef) exp(-coef) lower .95 upper .95
+factor(treat)1    0.7752     1.2900    0.6486    0.9266
+age               0.9765     1.0241    0.9621    0.9911
+ndrugtx           1.0354     0.9658    1.0198    1.0513
+factor(site)1     0.8411     1.1889    0.6886    1.0275
+factor(herco)2    1.2806     0.7809    1.0067    1.6289
+factor(herco)3    1.1340     0.8818    0.9266    1.3879
+GLOBAL        7.028  6 0.318
+\end{routput}
+数据里名为 \Verb|censor| 的列其实是事件指示（1 = 复吸），直接作为 \Verb|Surv()| 的第二个参数，不要再反转。调整其他因素后，长期方案的复吸风险是短期方案的 0.775 倍（0.649–0.927）。
+
+\section{样本量}
+Schoenfeld 公式：所需事件数 $D=(z_{1-\alpha/2}+z_{1-\beta})^2/[(1-R^2)p(1-p)(\log\mathrm{HR})^2]$，总例数 $=D/$事件发生率。
+\begin{rcode}[R · 总笔记例 8]
+cox_n(logHR = 0.5, R2 = 0.30, death_rate = 0.70)                     # 241 例死亡、344 例
+cox_n(logHR = 0.5, R2 = 0.30, death_rate = 0.70, p_exposed = 2/3)     # 271、386
+cox_n(logHR = 0.5, R2 = 0, death_rate = 0.70)                         # 169、241
+\end{rcode}
+与总笔记的更正一致：二分类暴露的方差是 $p(1-p)$，1:1 分配时为 0.25，原题“标准差 0.8”不可能出现。

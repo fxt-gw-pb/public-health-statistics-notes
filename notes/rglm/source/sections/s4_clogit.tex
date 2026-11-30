@@ -1,0 +1,67 @@
+\section{条件 Logistic 回归}
+\srcnote{总笔记：第 2 章 第 2 节（例 2 注射剂不良反应 1:1 配对）\quad 脚本：\texttt{scripts/04\_条件Logistic回归.R}\quad 数据：R 自带 infert（不孕与既往流产的 1:2 配对病例对照研究）}
+
+总笔记例 2 的 40 对注射剂不良反应资料只印出了部分对子，无法完整复算。本章改用 R 自带的 \Verb|infert| 数据演示：83 例继发性不孕妇女（病例），每例按年龄、产次、教育程度匹配 2 名对照，研究既往人工流产（induced）与自然流产（spontaneous）次数的作用。
+
+\subsection{clogit()}
+条件 Logistic 回归在 \Verb|survival| 包里，写法与 \Verb|glm()| 相似，只是用 \Verb|strata()| 指明匹配组：
+\begin{RCode}[R · clogit]
+library(survival)
+fc <- clogit(case ~ spontaneous + induced + strata(stratum), data = infert)
+summary(fc)
+\end{RCode}
+\begin{ROut}
+  n= 248, number of events= 83
+              coef exp(coef) se(coef)     z Pr(>|z|)
+spontaneous 1.9859    7.2854   0.3524 5.635 1.75e-08 ***
+induced     1.4090    4.0919   0.3607 3.906 9.38e-05 ***
+            exp(coef) exp(-coef) lower .95 upper .95
+spontaneous     7.285     0.1373     3.651    14.536
+induced         4.092     0.2444     2.018     8.298
+Concordance= 0.776  (se = 0.044 )
+Likelihood ratio test= 53.15  on 2 df,   p=3e-12
+Wald test            = 31.84  on 2 df,   p=1e-07
+Score (logrank) test = 48.44  on 2 df,   p=3e-11
+\end{ROut}
+\Verb|clogit()| 实际上是调用 Cox 模型（输出第一行会显示 \Verb|coxph(Surv(rep(1, 248L), case) ~ ...)|），所以输出格式与第 7 章的 Cox 回归一样：\Verb|exp(coef)| 列就是 OR。控制匹配因素后，每多一次自然流产，不孕的优势增至 7.29 倍；每多一次人工流产，增至 4.09 倍。
+
+匹配因素在组内是常数，不能也不必放进模型：把 age 加进去，系数是 \Verb|NA|。
+
+\subsection{为什么不能用普通 Logistic}
+\begin{RCode}[R · 三种做法对照]
+fu <- glm(case ~ spontaneous + induced, family = binomial, data = infert)                    # 忽略配对
+fs <- glm(case ~ spontaneous + induced + factor(stratum), family = binomial, data = infert)   # 每组一个截距
+\end{RCode}
+\begin{ROut}
+             spontaneous induced
+条件               1.986   1.409
+忽略配对           1.197   0.418
+匹配组哑变量       3.230   2.190
+\end{ROut}
+忽略配对会把匹配因素的作用混进来，系数偏小；把 83 个匹配组当作哑变量，每组只有 2–3 人却要多估一个截距，参数个数随样本增大，极大似然估计不再相合，系数被系统性高估（1:1 配对时约为真值的 2 倍）。条件似然以“每组恰有若干病例”为条件，把各组截距消去，只剩下要估计的 $\beta$。
+
+\subsection{1:1 配对：差值写法与 McNemar}
+从每个匹配组取病例和第一个对照，构成 83 对 1:1 配对。条件 Logistic 等价于对“病例减对照”的差值做无截距、结局恒为 1 的 Logistic 回归：
+\begin{RCode}[R · 差值法]
+dd <- data.frame(y = 1, ds = cs$spontaneous - ct$spontaneous, di = cs$induced - ct$induced)
+fdiff <- glm(y ~ ds + di - 1, family = binomial, data = dd)
+\end{RCode}
+\begin{ROut}
+       spontaneous induced
+clogit      1.8796  1.1512
+差值法      1.8796  1.1512
+\end{ROut}
+差值全为 0 的 15 对（病例与对照暴露完全相同）对似然没有贡献：配对设计里只有暴露不一致的对子提供信息。只有一个二分类暴露时，条件 OR 就是两种不一致对子数之比 $b/c$，检验就是 McNemar 检验：
+\begin{ROut}
+        对照暴露
+病例暴露  0  1
+       0 20  8
+       1 38 17
+[1] 4.75
+McNemar's chi-squared = 19.565, df = 1, p-value = 9.722e-06
+\end{ROut}
+$38/8=4.75$，与 \Verb|clogit()| 的 OR 完全相同。
+
+\begin{resultbox}[写法与要点]
+配对病例对照资料用条件 Logistic 回归，报告 OR、95\% CI 和似然比检验；说明匹配因素与匹配比例。模型中不放匹配变量，不估计截距，因而不能用来预测个体的患病概率。1:$M$ 配对（如本例 1:2）直接用 \Verb|clogit(... + strata(配对号))|，写法不变。
+\end{resultbox}

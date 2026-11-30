@@ -1,0 +1,173 @@
+\chapter{二分类 Logistic 回归}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 2 章 第 1 节（例 1 AMI）　往年课堂代码：uncon\_logistic\_final.R　脚本：\texttt{scripts/02\_二分类Logistic回归.R}　数据：ami200、esophageal（往年作业二）、uncon2229（戒烟调查，2229 人）
+\end{studysource}
+
+
+\section{拟合与 OR 表}
+\begin{rcode}[R · 系数、Wald χ² 与 OR]
+fit <- glm(y ~ x1 + x2 + x3, family = binomial, data = d)
+cf <- summary(fit)$coefficients
+round(cbind(cf, Wald = cf[, 3]^2, OR = exp(cf[, 1])), 4)
+or_table <- function(fit, digits = 3) {              # OR、95% CI、P 一张表
+  ci <- suppressMessages(confint(fit))
+  out <- cbind(OR = exp(coef(fit)), lower = exp(ci[, 1]), upper = exp(ci[, 2]),
+               P = summary(fit)$coefficients[, 4])
+  round(out[-1, , drop = FALSE], digits)
+}
+or_table(fit)
+\end{rcode}
+\begin{routput}
+            Estimate Std. Error z value Pr(>|z|)    Wald     OR
+(Intercept)  -2.0858     0.3513 -5.9382   0.0000 35.2628 0.1242
+x1            1.1098     0.3485  3.1847   0.0014 10.1421 3.0338
+x2            0.7028     0.3292  2.1351   0.0328  4.5587 2.0195
+x3            0.9751     0.3440  2.8349   0.0046  8.0364 2.6514
+      OR lower upper     P
+x1 3.034 1.542 6.079 0.001
+x2 2.019 1.061 3.873 0.033
+x3 2.651 1.370 5.306 0.005
+\end{routput}
+与总笔记表 2“例 1 的参数估计与 Wald 检验结果”逐位一致：$\operatorname{logit}P=-2.0858+1.1098x_1+0.7028x_2+0.9751x_3$。表中 CI 是轮廓似然区间；改用 \Verb|confint.default()| 得到的 Wald 区间略窄一些。
+
+
+\begin{studyreview}
+\textbf{写法}
+
+
+调整心衰与送医是否及时后，抢救前已发生休克者的死亡优势是未休克者的 3.03 倍（95\% CI 1.54–6.08，$P=0.001$）；发生心衰者为 2.02 倍（1.06–3.87，$P=0.033$）；超过 12 小时送医者为 2.65 倍（1.37–5.31，$P=0.005$）。注意 OR 是优势之比而不是概率之比，死亡率不低时不能把 OR 说成“风险高 2 倍”。
+
+\end{studyreview}
+
+
+\section{粗 OR 与调整 OR}
+\begin{rcode}[R · 单因素与四格表]
+crude <- glm(y ~ x1, family = binomial, data = d); exp(coef(crude))["x1"]
+tab <- table(休克 = d$x1, 死亡 = d$y); (tab[2, 2] * tab[1, 1]) / (tab[2, 1] * tab[1, 2])
+\end{rcode}
+\begin{routput}
+      x1
+2.454545
+    死亡
+休克   0   1
+   0 105  33
+   1  35  27
+[1] 2.454545
+\end{routput}
+只含一个二分类自变量的 Logistic 回归就是四格表：OR 就是交叉乘积比 $(27\times105)/(35\times33)=2.455$。调整另两个因素后休克的 OR 升到 3.034，说明心衰、送医时间在这里起了负混杂的作用。
+
+\section{预测概率}
+\begin{rcode}[R · 在 logit 尺度上求 CI 再变回概率]
+new <- expand.grid(x1 = 0:1, x2 = 0:1, x3 = 0:1)
+pr <- predict(fit, newdata = new, type = "link", se.fit = TRUE)
+new$p <- plogis(pr$fit)
+new$lo <- plogis(pr$fit - 1.96 * pr$se.fit); new$hi <- plogis(pr$fit + 1.96 * pr$se.fit)
+\end{rcode}
+\begin{routput}
+  x1 x2 x3     p    lo    hi
+1  0  0  0 0.110 0.059 0.198
+2  1  0  0 0.274 0.163 0.422
+...
+8  1  1  1 0.669 0.490 0.809
+\end{routput}
+\Verb|predict(type = "response")| 直接给概率，但它的 \Verb|se.fit| 是概率尺度上的近似，构造区间时可能越出 $[0,1]$。规范做法是在 logit 尺度（\Verb|type = "link"|）上加减 1.96 倍标准误，再用 \Verb|plogis()| 变回概率。
+
+\section{交互作用}
+\begin{rcode}[R · 休克 × 心衰]
+fit_int <- glm(y ~ x1 * x2 + x3, family = binomial, data = d)
+anova(fit, fit_int, test = "LRT")
+b <- coef(fit_int); c(无心衰 = exp(b["x1"]), 有心衰 = exp(b["x1"] + b["x1:x2"]))
+\end{rcode}
+\begin{routput}
+  Resid. Df Resid. Dev Df Deviance Pr(>Chi)
+1       196     222.62
+2       195     221.93  1  0.68274   0.4086
+无心衰.x1 有心衰.x1
+ 3.885569  2.209820
+\end{routput}
+\Verb|x1 * x2| 展开为 \Verb|x1 + x2 + x1:x2|。交互项不显著（$P=0.41$），保留主效应模型即可。若交互显著，就不能再说“休克的 OR 是多少”，而要分心衰与否分别报告：$e^{b_1}$ 与 $e^{b_1+b_{12}}$。
+
+\section{分类自变量与哑变量}
+往年作业二是一份按饮酒、年龄分层的食管癌病例对照频数资料。把年龄设为因子，R 自动以第一个水平为参照生成哑变量：
+\begin{rcode}[R · factor() 与整体检验]
+eso$age <- factor(eso$age)                         # 参照：25-44
+fe <- glm(cancer ~ drink + age, family = binomial, data = eso, weights = n)
+round(summary(fe)$coefficients, 4); exp(coef(fe))
+anova(update(fe, . ~ . - age), fe, test = "LRT")   # 年龄（3 个哑变量）整体
+relevel(eso$age, ref = "65+")                      # 换参照组
+\end{rcode}
+\begin{routput}
+            Estimate Std. Error z value Pr(>|z|)
+(Intercept)  -2.1515     0.3450 -6.2368        0
+drink        -1.6803     0.1893 -8.8767        0
+age45-54      1.9719     0.3705  5.3227        0
+age55-64      2.4871     0.3579  6.9496        0
+age65+        2.7409     0.3627  7.5560        0
+(Intercept)       drink    age45-54    age55-64      age65+
+  0.1163047   0.1863098   7.1844541  12.0269002  15.5014435
+  Resid. Df Resid. Dev Df Deviance  Pr(>Chi)
+1        14     893.06
+2        11     791.96  3    101.1 < 2.2e-16 ***
+\end{routput}
+多分类自变量是否有作用，要对它的全部哑变量做联合检验（这里 3 个自由度的似然比检验），不能只看某一个哑变量的 $P$。
+
+\section{往年作业二的编码问题}
+\label{sec:esoph}
+作业二的参考答案把 drink = 1 解释为“日饮酒 $\ge$ 80 g”，于是得出“重度饮酒者患食管癌的优势只有轻度饮酒者的 0.186 倍”，与常识相反。这组频数与 R 自带的 Ille-et-Vilaine 食管癌数据 \Verb|esoph| 完全一致（200 例病例、775 例对照），可以直接对照：
+\begin{rcode}[R · 与 esoph 对照]
+esoph$heavy80 <- esoph$alcgp %in% c("80-119", "120+")
+xtabs(cbind(ncases, ncontrols) ~ heavy80, data = esoph)
+xtabs(n ~ drink + cancer, data = eso)
+eso$heavy <- 1 - eso$drink
+exp(coef(glm(cancer ~ heavy + age, family = binomial, data = eso, weights = n)))["heavy"]
+\end{rcode}
+\begin{routput}
+heavy80 ncases ncontrols
+  FALSE    104       666
+  TRUE      96       109
+     cancer
+drink   0   1
+    0 109  96
+    1 666 104
+   heavy
+5.367405
+\end{routput}
+在 \Verb|esoph| 里，96 例病例、109 例对照的那一组是日饮酒 $\ge$ 80 g；作业数据中这一组被编成了 drink = 0。也就是说作业的 0/1 与原始资料的饮酒分组正好相反，按真实分组，调整年龄后日饮酒 $\ge$ 80 g 者患食管癌的优势是 0–79 g 者的 \textbf{5.37 倍}（$=1/0.186$）。统计计算本身没有错，错在变量标签；交作业时如果按题目给的编码作答，也应注明这一点。
+
+\section{单因素筛选表与多因素模型}
+往年课堂代码 \Verb|uncon_logistic_final.R| 演示了常见的两步流程：先对每个因素做单因素 Logistic 回归、汇总成一张 OR 表，再把有意义的因素放进多因素模型。整理版把单因素部分写成一个函数：
+\begin{rcode}[R · 批量单因素 + 多因素]
+uni <- function(v) {
+  f <- glm(reformulate(v, "Y"), family = binomial, data = un)
+  s <- summary(f)$coefficients[-1, , drop = FALSE]
+  data.frame(变量 = rownames(s), OR = exp(s[, 1]), lower = exp(s[, 1] - 1.96 * s[, 2]),
+             upper = exp(s[, 1] + 1.96 * s[, 2]), P = s[, 4], row.names = NULL)
+}
+tab1 <- do.call(rbind, lapply(setdiff(names(un), "Y"), uni))
+multi <- glm(Y ~ X1 + X6 + X9 + X10 + X12 + X14 + X15, family = binomial, data = un)
+or_table(multi)
+\end{rcode}
+\begin{routput}
+        OR lower upper     P
+X11  0.725 0.572 0.920 0.008
+X61  0.970 0.616 1.574 0.897
+X62  1.126 0.717 1.824 0.618
+X63  1.589 0.960 2.691 0.077
+X91  1.125 0.895 1.415 0.312
+X101 1.358 1.020 1.792 0.033
+X121 2.107 1.222 3.530 0.006
+X141 1.478 1.018 2.113 0.036
+X151 0.655 0.505 0.852 0.002
+X152 0.547 0.399 0.747 0.000
+\end{routput}
+原代码用 \Verb|plyr::ldply()| 合并列表，现在用基础 R 的 \Verb|do.call(rbind, ...)| 即可，少装一个包。读入 CSV 后要先把分类变量转成因子（\Verb|lapply(un[cat_vars], factor)|），否则 X6 这样的 4 分类变量会被当成连续变量。
+
+
+\begin{studyexplain}
+\textbf{单因素筛选的局限}
+
+
+按单因素 $P<0.05$（或 0.1）决定谁进多因素模型，只是一种初筛：单因素不显著的变量调整后可能显著（负混杂），公认的混杂因素无论 $P$ 值都应纳入。总笔记第 3 章“Logistic 回归的正确应用”对此有详细讨论。
+
+\end{studyexplain}

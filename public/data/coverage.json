@@ -244,5 +244,137 @@
     "webQuestions": 0,
     "sourceChars": 23278,
     "webChars": 12029
+  },
+  "rmulti-lec0": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 3504,
+    "webChars": 2721
+  },
+  "rmulti-lec1": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5251,
+    "webChars": 4098
+  },
+  "rmulti-lec2": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 7278,
+    "webChars": 3090
+  },
+  "rmulti-lec3": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5326,
+    "webChars": 3506
+  },
+  "rmulti-lec4": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6703,
+    "webChars": 4918
+  },
+  "rmulti-lec5": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5782,
+    "webChars": 2438
+  },
+  "rmulti-lec6": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6597,
+    "webChars": 3236
+  },
+  "rmulti-lec7": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 4999,
+    "webChars": 3641
+  },
+  "rmulti-lec8": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5991,
+    "webChars": 2158
+  },
+  "rmulti-lec9": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 4615,
+    "webChars": 2628
+  },
+  "rmulti-lec10": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 9522,
+    "webChars": 2767
+  },
+  "rglm-lec0": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 3457,
+    "webChars": 2706
+  },
+  "rglm-lec1": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6029,
+    "webChars": 3304
+  },
+  "rglm-lec2": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6479,
+    "webChars": 3545
+  },
+  "rglm-lec3": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5318,
+    "webChars": 2294
+  },
+  "rglm-lec4": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 2873,
+    "webChars": 2131
+  },
+  "rglm-lec5": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 4229,
+    "webChars": 1294
+  },
+  "rglm-lec6": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 5639,
+    "webChars": 4152
+  },
+  "rglm-lec7": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6365,
+    "webChars": 4158
+  },
+  "rglm-lec8": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6380,
+    "webChars": 2272
+  },
+  "rglm-lec9": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6358,
+    "webChars": 3843
+  },
+  "rglm-lec10": {
+    "sourceQuestions": 0,
+    "webQuestions": 0,
+    "sourceChars": 6765,
+    "webChars": 1117
   }
 }

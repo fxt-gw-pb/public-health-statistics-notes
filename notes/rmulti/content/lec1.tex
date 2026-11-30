@@ -1,0 +1,127 @@
+\chapter{多元数据的 R 基础：矩阵、协方差阵与马氏距离}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：四章共用的矩阵工具　往年课堂代码：谱分解.R、判别分析程序.R 开头　脚本：\texttt{scripts/01\_矩阵与多元数据基础.R}　数据：iq10（10 名男生 6 项智力得分）、body28（28 省市汉族城市男性体型）
+\end{studysource}
+
+
+多元分析的四种方法，算到最后都是对均向量、协方差阵或相关阵做运算：主成分是协方差阵的特征向量，因子负荷来自相关阵的分解，聚类和判别都要算马氏距离。这一章把后面反复用到的矩阵操作一次讲清。
+
+\section{数据框变矩阵，算均向量、协方差阵与相关阵}
+\begin{rcode}[R · 读入与三个基本量]
+iq <- read.csv("data/iq10.csv")
+X  <- as.matrix(iq[, -1])          # 去掉编号列，转成数值矩阵
+xbar <- colMeans(X)                # 均向量
+S <- cov(X); R <- cor(X)           # 协方差阵（分母 n − 1）与相关阵
+\end{rcode}
+\begin{routput}
+> xbar
+  x1   x2   x3   x4   x5   x6
+12.1 11.5 18.2 13.1 25.5 41.8
+> round(S, 3)
+       x1     x2     x3     x4     x5      x6
+x1 19.433 10.722 24.089 13.878 12.611  27.467
+x2 10.722  8.500 15.333  8.722 14.278  15.444
+x3 24.089 15.333 45.289 17.200 13.222  35.267
+x4 13.878  8.722 17.200 12.989 11.611  27.022
+x5 12.611 14.278 13.222 11.611 49.833  41.556
+x6 27.467 15.444 35.267 27.022 41.556 138.400
+> round(c(trace_S = sum(diag(S)), trace_R = sum(diag(R))), 3)
+trace_S trace_R
+274.444   6.000
+\end{routput}
+多元方法的函数大多要求矩阵而不是数据框，第一步总是 \Verb|as.matrix()| 并去掉编号、分组这些非分析列。协方差阵的迹 $\operatorname{tr}(S)=274.444$ 是“总方差”，下一章主成分的贡献率就是拿特征值除以它；相关阵的迹恒等于变量个数 $p$。
+
+几条恒等式值得在 R 里亲手验证一次，后面看到它们就不会陌生：
+\begin{rcode}[R · 手算核对]
+Xc <- sweep(X, 2, xbar)                      # 中心化：每列减去本列均数
+all.equal(crossprod(Xc) / (nrow(X) - 1), S)   # S = Xc'Xc/(n−1)，crossprod(A) 即 t(A) %*% A
+all.equal(cov2cor(S), R)                      # R = D^{-1/2} S D^{-1/2}
+all.equal(cov(scale(X)), R)                   # 标准化后的协方差阵就是相关阵
+\end{rcode}
+三行都返回 \Verb|TRUE|。最后一条解释了为什么“基于相关阵的主成分分析”等价于“先把每个变量标准化再做协方差阵的主成分”。
+
+\section{矩阵运算速查}
+
+\tbltitle{表 2　多元分析里最常用的矩阵函数}
+\begin{tabular}{p{2.8cm}p{4.6cm}p{6.0cm}}
+\toprule
+运算 & R 写法 & 备注\\
+\midrule
+转置 & \Verb|t(A)| & \\
+矩阵乘法 & \Verb|A %*% B| & \Verb|*| 是逐元素相乘，别混\\
+$A^{\mathsf T} A$ & \Verb|crossprod(A)| & 比 \Verb|t(A) %*% A| 快\\
+逆矩阵 & \Verb|solve(A)| & 解方程 $Ax=b$ 用 \Verb|solve(A, b)| 更稳\\
+行列式 & \Verb|det(A)| & 等于特征值之积\\
+对角线 / 单位阵 & \Verb|diag(A)|、\Verb|diag(k)| & \Verb|diag(v)| 以向量 $v$ 生成对角阵\\
+按列做运算 & \Verb|sweep(X, 2, v, "*")| & 第 4 个参数默认是减法\\
+按行 / 列汇总 & \Verb|apply(X, 1 或 2, f)| & \Verb|colMeans()|、\Verb|rowSums()| 更快\\
+外积 & \Verb|outer(u, v)|、\Verb|u %o% v| & 生成 $uv^{\mathsf T}$\\
+\bottomrule
+\end{tabular}
+
+
+
+\begin{studyexplain}
+\textbf{易错：sweep() 的默认运算是减法}
+
+
+\Verb|sweep(L, 2, s)| 不写第四个参数时执行的是“每列减去 $s$”。想“每列乘以 $s$”（例如把特征向量乘以 $\sqrt{\lambda}$ 得到负荷，或把负荷的正负号统一）必须写成 \Verb|sweep(L, 2, s, `*`)|。写错时不会报错，只会得到一组看起来很怪的数，本学习包编写时就踩过这个坑。
+
+\end{studyexplain}
+
+
+\section{特征分解与谱分解}
+\Verb|eigen()| 返回 \Verb|$values|（由大到小）和 \Verb|$vectors|（每一列是一个单位特征向量）。往年课堂代码用一个 $3\times3$ 协方差阵演示谱分解 $S=\sum_i\lambda_ie_ie_i^{\mathsf T}$：
+\begin{rcode}[R · 谱分解]
+s <- matrix(c(310.97, 250.59, 313.87, 250.59, 232.47, 282.96,
+              313.87, 282.96, 375.62), 3, 3)
+ei <- eigen(s)
+E <- lapply(1:3, function(i) ei$vectors[, i] %*% t(ei$vectors[, i]))   # 三个投影阵
+all.equal(ei$values[1] * E[[1]] + ei$values[2] * E[[2]] + ei$values[3] * E[[3]], s)
+c(sum(ei$values), sum(diag(s))); c(prod(ei$values), det(s))
+\end{rcode}
+\begin{routput}
+$values
+[1] 879.57992  28.31411  11.16597
+$vectors
+           [,1]       [,2]       [,3]
+[1,] -0.5769214  0.7922272  0.1988408
+[2,] -0.5043496 -0.1540275 -0.8496511
+[3,] -0.6424898 -0.5904672  0.4884213
+[1] TRUE
+[1] 919.06 919.06
+[1] 278083.2 278083.2
+\end{routput}
+三个投影阵 $e_ie_i^{\mathsf T}$ 相加是单位阵、各自幂等（\Verb|E[[1]] %*% E[[1]]| 等于自身），特征值之和等于迹、之积等于行列式。第一个特征向量三个分量全为负，这是 \Verb|eigen()| 的随意之举：$e$ 和 $-e$ 都是单位特征向量。整本笔记里凡是遇到“系数全为负”，都可以整体乘 $-1$ 再解释，这一点在第 2 章还会细说。
+
+\section{马氏距离与多元正态密度}
+平方马氏距离 $D^2=(x-\mu)^{\mathsf T}\Sigma^{-1}(x-\mu)$ 是聚类与判别的核心。R 自带 \Verb|mahalanobis(x, center, cov)|，返回的是\textbf{平方}距离：
+\begin{rcode}[R · 马氏距离与二元正态密度]
+mu <- c(150.4, 13.8); Sigma <- matrix(c(220.4, 14.2, 14.2, 14), 2, 2); x <- c(134, 20)
+d2 <- mahalanobis(x, mu, Sigma)                            # 5.2446
+drop(t(x - mu) %*% solve(Sigma) %*% (x - mu))              # 手算，相同
+library(mvtnorm); dmvnorm(x, mu, Sigma)                    # 0.0002152617
+1 / ((2 * pi)^(2 / 2) * sqrt(det(Sigma))) * exp(-d2 / 2)   # 代公式，相同
+\end{rcode}
+这组数取自第 8 章的胃癌数据：胃癌组 $x_2,x_3$ 的均数与（取一位小数的）合并协方差阵，$x$ 是胃癌组 1 号患者的 $x_2,x_3$。$p$ 元正态密度只通过 $D^2$ 依赖 $x$，所以“离哪组的马氏距离最近”和“在哪组的密度最大”在等协方差时是一回事，这正是第 8、9 章距离判别与 Bayes 判别相通的原因。
+
+对 28 省市体型数据，每个省到样本中心的平方马氏距离可以用来检查多元正态性：在多元正态下它们近似服从 $\chi^2_p$。
+\begin{rcode}[R · 多元正态的 χ² Q-Q 图]
+b <- read.csv("data/body28.csv"); Y <- as.matrix(b[, -1])
+md <- mahalanobis(Y, colMeans(Y), cov(Y))
+mean(md)                                   # 恰好 = p(n−1)/n = 6 × 27/28 = 5.786
+qqplot(qchisq(ppoints(nrow(Y)), df = ncol(Y)), md); abline(0, 1, lty = 2)
+\end{rcode}
+点大致落在对角线上，说明没有明显偏离多元正态的个体。$D^2$ 的均数恰好是 $p(n-1)/n$，这是用样本协方差阵计算时的代数恒等式，可以拿来核对代码。
+
+\section{读 SPSS 数据}
+往年课程数据多为 SPSS 的 \Verb|.sav| 格式。本学习包已经全部转成 \Verb|data/| 下的 CSV，自己拿到新的 \Verb|.sav| 时这样读：
+\begin{rcode}[R · 读 .sav]
+library(haven)
+d <- read_sav("xxx.sav")        # 推荐：保留变量标签，attr(d$x1, "label") 可查看中文名
+d <- as.data.frame(zap_labels(d))  # 去掉值标签，变回普通数字
+write.csv(d, "data/xxx.csv", row.names = FALSE)
+# 往年课堂代码的写法：foreign::read.spss("xxx.sav", to.data.frame = TRUE)
+\end{rcode}
+\Verb|foreign::read.spss()| 会把带值标签的变量变成因子（例如判别分析里的组别变成 \Verb|"slight"|、\Verb|"moderate"|），直接拿去做矩阵运算会出错；\Verb|haven| 加 \Verb|zap_labels()| 更干净。

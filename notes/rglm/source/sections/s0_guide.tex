@@ -1,0 +1,77 @@
+\section{学习包的结构与用法}
+
+\subsection{文件夹}
+学习包的文件夹名为 \Verb|广义线性模型_R实操/|，本机放在 \Verb|广义线性模型26秋/| 下；从学习网站下载的压缩包解压后也是这个文件夹。结构如下：
+
+\begin{ROut}[目录结构]
+广义线性模型_R实操/
+|-- 广义线性模型_R实操.Rproj   ← 双击它打开 RStudio
+|-- 00_安装与检查.R            ← 第一次打开时运行一次
+|-- README.md
+|-- data/                      ← 全部数据（19 个 CSV）
+|   |-- 数据说明.md            ← 每个文件的来源、变量、在哪里用到
+|   `-- make_inline_data.R     ← 把总笔记表格里的数据导出为 CSV
+|-- scripts/                   ← 按章整理的可运行脚本（本笔记第 1–9 章）
+|   |-- 01_glm工作流_分布族与极大似然.R
+|   |-- 02_二分类Logistic回归.R
+|   |-- 03_Logistic模型评价与变量筛选.R
+|   |-- 04_条件Logistic回归.R
+|   |-- 05_多分类与有序Logistic回归.R
+|   |-- 06_生存率估计与生存曲线比较.R
+|   |-- 07_Cox回归.R
+|   |-- 08_对数线性模型.R
+|   `-- 09_泊松回归与负二项回归.R
+|-- 练习/                      ← 往年四次作业与 2019–2021 年上机题（第 10 章）
+|-- 往年课堂代码/               ← 2023 版课程发的 R 代码原件，未改动；附对照说明.md
+|-- output/                    ← 自己运行时存图表的地方
+`-- 笔记/                      ← 本笔记的 PDF 与 LaTeX 源文件
+\end{ROut}
+
+\subsection{打开与运行}
+\begin{enumerate}
+\item 双击 \Verb|广义线性模型_R实操.Rproj|。RStudio 会把工作目录设为学习包根目录，所有脚本里的 \Verb|read.csv("data/...")| 都能直接找到文件。
+\item 第一次使用先运行 \Verb|00_安装与检查.R|，它安装缺少的包（survival、nnet、MASS 是 R 自带的；另需 car、lmtest、ResourceSelection、pROC），并检查数据是否齐全。
+\item 打开 \Verb|scripts/| 下的脚本，按 Ctrl/Cmd + Shift + O 显示右侧大纲。脚本编号与本笔记章号相同，正文说“脚本 §6.5”指的就是脚本 06 大纲里的这一条。
+\item Ctrl/Cmd + Enter 运行当前行或选中的几行；Ctrl/Cmd + Shift + Enter 从头运行整份脚本。每份脚本都已从头到尾跑通。
+\end{enumerate}
+
+\subsection{怎样配合本笔记使用}
+每章开头的小字注明对应的总笔记章节、脚本和数据。正文只摘出关键的几行代码和输出，完整代码在脚本里。建议先读本章正文弄清“要做什么、读哪几个数”，再在 RStudio 里逐段运行脚本、对照正文核对数值，最后打开 \Verb|练习/| 里对应的往年作业，自己先做再看代码。
+
+\begin{table}[htbp]
+\centering\small
+\caption{总笔记、脚本、数据与练习的对应关系}
+\label{tab:map}
+\begin{tabular}{@{}p{3.0cm}p{4.4cm}p{4.3cm}p{2.1cm}@{}}
+\toprule
+总笔记 & 脚本 & 主要数据 & 对应练习\\
+\midrule
+第 1 章 GLM 概述 & 01 glm 工作流 & ami200、adi30 & 作业一\\
+第 2 章 Logistic（一） & 02 二分类 Logistic & ami200、esophageal、uncon2229 & 作业二\\
+第 2–3 章 模型评价 & 03 模型评价与变量筛选 & ami200、lowbwt189 & 2019 年题\\
+第 2 章 条件 Logistic & 04 条件 Logistic & R 自带 infert & ——\\
+第 3 章 多分类与有序 & 05 多分类与有序 Logistic & tumor\_type、iq\_mother & ——\\
+第 4 章 生存分析（一） & 06 生存率估计与曲线比较 & lifetable374、gastric30 & 作业三\\
+第 5 章 生存分析（二） & 07 Cox 回归 & gastric30、lung40、uis628 & 作业三、2019–2021 年题\\
+第 6 章 对数线性模型 & 08 对数线性模型 & cervical、simpson、newborn & 作业四\\
+第 7 章 计数回归 & 09 Poisson 与负二项 & factory\_deaths、epilepsy59 等 & 作业四\\
+\bottomrule
+\end{tabular}
+\TableNote{数据文件均在 \texttt{data/} 下；来源与变量见 \texttt{data/数据说明.md}。}
+\end{table}
+
+\subsection{本学习包与 26 秋课程的关系}
+写这份学习包时 26 秋的课程还没有开始，手头没有今年的课件和作业。内容依据三类材料：2023 版课程发的 R 代码与数据（保存在 \Verb|往年课堂代码/|，未改动）、2023 年四次作业的题目与评分标准、2019–2021 年上机考题，以及总笔记各章例题。模型种类和作业题型多年来基本稳定，可以先用来预习和练手。开课后如果作业换了数据，把新数据放进 \Verb|data/|、新的作业代码放进 \Verb|练习/| 即可。
+
+\subsection{网页版与下载}
+这份笔记也收进了学习网站《医学统计学 · 学习笔记》，是其中的“广义线性模型 · R 实操”课程：
+
+\begin{center}
+\url{https://fxt-gw-pb.github.io/public-health-statistics-notes/#/course/rglm}
+\end{center}
+
+网页版可以在线阅读、全文搜索、一键复制代码块；课程页提供本笔记的 PDF 和完整的 R 学习包两个下载入口。
+
+\begin{notebox}[往年答案里的几处数据与代码问题]
+整理过程中发现几处会直接影响结论的问题，正文相应位置都有说明：作业二食管癌数据的饮酒 0/1 编码与原始资料相反（第 2 章）；作业四校园犯罪题把 offset 误传给了 \Verb|glm.nb()| 的权重参数（第 9 章）；2020、2021 年冠心病题的数据没有死亡原因，只能分析全因死亡（第 10 章）。
+\end{notebox}

@@ -1,0 +1,125 @@
+\section{函数速查表}
+\label{app:cheat}
+按“要做的事”查函数。\Verb|stats|、\Verb|MASS|、\Verb|nnet|、\Verb|survival| 是 R 自带的。
+
+\begingroup\footnotesize
+\begin{longtable}{@{}p{3.2cm}p{6.4cm}p{4.6cm}@{}}
+\caption{任务 → R 函数 → 读哪个数}\\
+\toprule
+任务 & 写法 & 读什么\\
+\midrule
+\endfirsthead
+\toprule
+任务 & 写法 & 读什么\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{@{}l}{\textbf{GLM 通用}}\\
+拟合 & \Verb|glm(y ~ x, family = binomial/poisson/gaussian, data)| & \Verb|summary()|\\
+系数与指数化 & \Verb|coef(fit)|、\Verb|exp(coef(fit))| & OR / RR\\
+置信区间 & \Verb|confint(fit)|（轮廓似然）、\Verb|confint.default(fit)|（Wald） & 取指数\\
+似然比检验 & \Verb|anova(小, 大, test = "LRT")|、\Verb|drop1(fit, test = "LRT")| & Deviance、P\\
+比分检验 & \Verb|anova(小, 大, test = "Rao")| & Rao\\
+信息准则 & \Verb|logLik()|、\Verb|AIC()|、\Verb|BIC()|、\Verb|deviance()| & 同一数据格式下比较\\
+预测 & \Verb|predict(fit, newdata, type = "link"/"response", se.fit = TRUE)| & 在 link 尺度求 CI\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Logistic 回归}}\\
+分组资料 & \Verb|glm(cbind(事件, 非事件) ~ x, family = binomial)| & 偏差拟合优度\\
+Hosmer–Lemeshow & \Verb|ResourceSelection::hoslem.test(y, fitted(fit), g = 10)| & $\chi^2$、P\\
+ROC 与 AUC & \Verb|pROC::roc(y, fitted(fit))|、\Verb|auc()|、\Verb|coords(r, "best")| & AUC、切点\\
+共线性、影响点 & \Verb|car::vif()|、\Verb|influence.measures()|、\Verb|cooks.distance()| & ——\\
+逐步筛选 & \Verb|step(null, scope = formula(full), direction = "both")| & 最终模型\\
+条件 Logistic & \Verb|survival::clogit(case ~ x + strata(配对号))| & exp(coef)\\
+多项 Logistic & \Verb|nnet::multinom(y ~ x, weights = n)| & 系数 / SE 自算 z\\
+有序 Logistic & \Verb|MASS::polr(有序因子 ~ x, Hess = TRUE)| & Value、Intercepts\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{生存分析}}\\
+生存对象 & \Verb|Surv(time, status)|；计数过程 \Verb|Surv(start, stop, status)| & 1 = 事件\\
+KM 估计 & \Verb|survfit(Surv(t, d) ~ g)|；\Verb|summary(km, times = )|、\Verb|quantile(km)| & 生存率、中位数\\
+CI 尺度 & \Verb|survfit(..., conf.type = "log"/"plain"/"log-log")| & 写明所用方法\\
+曲线比较 & \Verb|survdiff(Surv ~ g)|（log-rank）、\Verb|rho = 1|（Peto–Peto） & Chisq、p\\
+Cox 回归 & \Verb|coxph(Surv(t, d) ~ x, ties = "efron")| & exp(coef)、三种检验、Concordance\\
+PH 检验 & \Verb|cox.zph(fit)|、\Verb|plot(survfit(...), fun = "cloglog")| & 各变量与 GLOBAL\\
+分层、时依系数 & \Verb|+ strata(z)|；\Verb|+ tt(x), tt = function(x, t, ...) x * log(t)| & ——\\
+个体预测 & \Verb|survfit(cox, newdata = )|；\Verb|predict(cox, type = "lp")| & 预测生存率、PI\\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{计数资料}}\\
+对数线性模型 & \Verb|glm(频数 ~ (a + b + c)^2, family = poisson)|；\Verb|MASS::loglm()| & $G^2$、df\\
+Poisson 率模型 & \Verb|glm(y ~ x + offset(log(人年)), family = poisson)| & RR\\
+过离散 & \Verb|sum(residuals(fit, "pearson")^2) / df.residual(fit)| & $\approx1$ 为宜\\
+准 Poisson & \Verb|glm(..., family = quasipoisson)| & 放大的 SE\\
+负二项 & \Verb|MASS::glm.nb(y ~ x + offset(log(人年)))| & theta（$=1/\alpha$）\\
+零膨胀 / hurdle & \Verb|pscl::zeroinfl()|、\Verb|pscl::hurdle()| & 两部分系数\\
+\end{longtable}
+\endgroup
+
+\section{总笔记例题的复现}
+\label{app:notes}
+《广义线性模型》总笔记的例题都给出了数值结果，但正文不含代码。下表列出各例在本学习包中的位置与复现结果；除注明者外，全部与总笔记一致。
+
+\begin{table}[htbp]
+\centering\small
+\caption{总笔记例题与复现结果}
+\begin{tabular}{@{}p{3.6cm}p{2.0cm}p{8.4cm}@{}}
+\toprule
+例题 & 脚本 & 复现的关键数值\\
+\midrule
+第 2 章例 1 AMI & 01、02、03 & 系数 $-2.0858$、1.1098、0.7028、0.9751；$D=2.68$，$\chi^2=2.77$；AIC 230.62，BIC 243.81；伪 $R^2$ 0.089\\
+第 2 章例 2 配对资料 & 04 & 原资料只有部分对子，改用 infert 演示\\
+第 3 章例 3 组织类型 & 05 & 表 8 系数、标准误、Wald $\chi^2$、RRR 逐位一致（按更正值 26）\\
+第 3 章例 4 儿童智力 & 05 & $\beta=0.6374$，阈值 $-1.4579$、1.2254、3.5636，偏差 1873.039\\
+第 4 章例 2 寿命表 & 06 & 各年生存率与标准误一致\\
+第 4 章例 3 胃癌 30 例 & 06 & 中位生存期 72、29；log-rank 6.77，近似 5.84，Breslow 5.50，Peto 5.19\\
+第 4 章例 4 趋势检验 & 06 & 97.99；趋势 73.96\\
+第 5 章单因素 Cox & 07 & HR 3.579（1.281–9.999）；LR 6.18，Wald 5.92，比分 6.71；C 0.654\\
+第 5 章例 8 样本量 & 07 & 241 例死亡、344 例；2:1 分配 386 例；$R^2=0$ 时 241 例\\
+第 6 章例 1 宫颈癌 & 08 & 9 个层次模型的 $G^2$、$\chi^2$；逐项删除；参数表\\
+第 6 章例 2 辛普森悖论 & 08 & $-1.9430$；1.2207、3.4055\\
+第 6 章表 5 新生儿 & 08 & 模型 $G^2$ 107.051、6.884、2.299、8.548；Logistic 0.233 等\\
+第 7 章工厂死亡 & 09 & 表 5 $G^2$；表 6 更正后的系数与 RR；表 7 预测率\\
+第 7 章癫痫 & 09 & 模型 C、D 系数与 $\alpha$；三种方法比较；LR 30.49、12.84（总笔记 30.50、12.74）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{常见报错与排查}
+\label{app:errors}
+\begingroup\small
+\begin{longtable}{@{}p{5.0cm}p{4.2cm}p{4.8cm}@{}}
+\caption{本课程代码里实际会遇到的报错}\\
+\toprule
+报错或现象 & 原因 & 改法\\
+\midrule
+\endfirsthead
+\toprule
+报错或现象 & 原因 & 改法\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\Verb|glm.fit: fitted probabilities numerically 0 or 1 occurred| & 完全分离或某些组合几乎全是同一结局 & 检查交叉表；合并类别或用 Firth 回归\\
+\Verb|non-integer #successes in a binomial glm!| & 用比例作因变量却没给 \Verb|weights| & 改用 \Verb|cbind(事件, 非事件)|\\
+多分类变量被当作连续变量 & 读入 CSV 后未转因子 & \Verb|factor()|；\Verb|str()| 先检查\\
+\Verb|hoslem.test| 给出 NaN & 不同预测值太少，分不出 10 组 & 分组资料改用偏差检验\\
+\Verb|polr| 报 \Verb|response must have 3 or more levels| 或无标准误 & 结局不是有序因子；未设 \Verb|Hess = TRUE| & \Verb|factor(y, ordered = TRUE)|\\
+\Verb|multinom| 不给 $P$ 值 & 设计如此 & $z=b/\mathrm{SE}$，\Verb|2 * pnorm(-abs(z))|\\
+Cox 结果方向与预期相反 & 事件列编码反了（如 censor = 1 表示事件） & 核对 \Verb|table(status)|\\
+\Verb|glm.nb: iteration limit reached| & 没有过离散，$\theta\to\infty$ & 用 Poisson，并说明边界解\\
+负二项系数异常 & offset 被当成位置参数传给了 \Verb|weights| & offset 写进公式\\
+\Verb|update()| 报 \Verb|没有"FUN"这个函数| & 模型是用 \Verb|lapply(..., glm)| 批量拟合的 & 单独重新拟合后再 \Verb|update()|\\
+\Verb|confint()| 很慢或提示 profiling & 轮廓似然区间需要多次拟合 & 正常现象；大样本可用 \Verb|confint.default()|\\
+读 Excel 中文列名乱码 & 编码 & \Verb|read.csv(..., fileEncoding = "UTF-8")|；或 \Verb|readxl::read_excel()|\\
+\end{longtable}
+\endgroup
+
+\section{往年课堂代码与整理版对照}
+\label{app:orig}
+2023 版课程发的 R 代码只有两份，保存在 \Verb|往年课堂代码/|，没有改动：
+
+\begin{itemize}
+\item \textbf{lm1.R}：模拟共线性数据并计算 VIF。没有 \Verb|library(car)|，直接运行报 \Verb|could not find function "vif"|；也没有 \Verb|set.seed()|，每次结果不同。
+\item \textbf{uncon\_logistic\_final.R}：戒烟数据的单因素批量 Logistic 与多因素模型。依赖 \Verb|dplyr|、\Verb|plyr|（先 dplyr 后 plyr 会出现函数遮蔽警告），并用 \Verb|load("uncon_logistic.RData")| 读入已设好因子的数据，工作目录不对时找不到文件。整理版直接读 \Verb|data/uncon2229.csv| 再转因子，单因素汇总改用基础 R 的 \Verb|do.call(rbind, ...)|，见第 2 章。
+\end{itemize}
+
+往年作业的参考代码（往届学生整理，未收入本学习包）中会直接出错的地方：作业三 \Verb|read.csv("D://大学//...")| 的绝对路径与 \Verb|install.packages()| 写在脚本里；作业四 \Verb|glm.nb(nv ~ type + region, offset(log(enroll1000)), ...)| 把 offset 传给了权重参数，离散检验还依赖不常用的 qcc 包。这些在第 9、10 章都已改正。

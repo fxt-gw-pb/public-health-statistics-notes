@@ -1,0 +1,192 @@
+\chapter{因子分析：模型与参数估计}
+
+\begin{studysource}
+\textbf{来源说明}　总笔记：第 2 章 第 1–4 节，例 1（Spearman 三门语言）、例 2（220 名男生六门课）、例 3（742 人血压与体型）　往年课堂代码：参数估计.R、iteration.R、KMO.R　脚本：\texttt{scripts/04\_因子分析\_模型与参数估计.R}　数据：grades6\_r（相关阵）、body28、bp\_body742
+\end{studysource}
+
+
+因子分析要估计的是负荷矩阵 $L$ 和特殊方差 $\Psi$，使 $R\approx LL^{\mathsf T}+\Psi$。课程讲了三类估计方法：主成分法、主因子法（含迭代）、最大似然法。前两种 R 里没有现成的“一键函数”和课程完全对应，手写几行就行；最大似然法用 \Verb|factanal()|。
+
+\section{单因子模型：三个方程解三个负荷}
+Spearman 的古典语、法语、英语相关为 0.83、0.78、0.67。单因子时 $r_{ij}=l_il_j$，直接解方程：
+\begin{rcode}[R · 单因子的解析解与主成分法对照]
+R3 <- matrix(c(1, .83, .78, .83, 1, .67, .78, .67, 1), 3)
+l1 <- sqrt(R3[1, 2] * R3[1, 3] / R3[2, 3]); l <- c(l1, R3[1, 2] / l1, R3[1, 3] / l1)
+round(l, 3)                                                  # 0.983 0.844 0.793
+L_pc <- loadings_from(R3, 1); round(L_pc, 3)                  # 主成分法
+round(R3 - L_pc %*% t(L_pc) - diag(drop(1 - L_pc^2)), 3)      # 残差相关
+\end{rcode}
+\begin{routput}
+> round(l, 3)
+[1] 0.983 0.844 0.793
+> round(L_pc, 3)
+          F1
+古典语 0.951
+法语   0.910
+英语   0.888
+       古典语   法语   英语
+古典语  0.000 -0.036 -0.065
+法语   -0.036  0.000 -0.138
+英语   -0.065 -0.138  0.000
+\end{routput}
+解析解（也是最大似然解）的残差恰为 0；主成分法把对角线上的 1 全部当作公共方差去分解，负荷系统性偏大（0.951、0.910、0.888），三个残差相关都是负的。
+
+脚本开头定义了小函数 \Verb|loadings_from(M, k)|：取 $M$ 的前 $k$ 个特征值开方乘特征向量，并把每列的正负号统一为以正为主。主成分法和主因子法都靠它。
+
+\section{主成分法与主因子法}
+\begin{rcode}[R · 28 省市体型数据]
+cx <- cor(b[, -1])
+L <- loadings_from(cx, 3)                    # 主成分法，k = 3
+h2 <- rowSums(L^2); colSums(L^2)             # 共性方差（行平方和）；因子贡献（列平方和）
+smc <- 1 - 1 / diag(solve(cx))               # 初始共性方差：复相关系数平方 SMC
+Rstar <- cx; diag(Rstar) <- smc              # 约相关阵
+eigen(Rstar)$values
+L_pf <- loadings_from(Rstar, 2)              # 主因子法（不迭代），k = 2
+\end{rcode}
+\begin{routput}
+> round(L, 3)
+            F1     F2     F3
+height   0.930 -0.225 -0.184
+sitting  0.936 -0.092 -0.162
+chest    0.616 -0.054  0.718
+shoulder 0.336  0.753 -0.455
+pelvis   0.330  0.802  0.379
+weight   0.911 -0.209 -0.101
+> round(colSums(L^2), 3)
+   F1    F2    F3
+3.173 1.317 0.937
+> round(smc, 3)
+  height  sitting    chest shoulder   pelvis   weight
+   0.943    0.935    0.528    0.411    0.532    0.814
+> eigen(Rstar)$values
+[1]  3.00825661  0.83091981  0.46651686  0.12314236 -0.03501503 -0.23217899
+> round(L_pf, 3)
+            F1     F2
+height   0.948 -0.202
+sitting  0.948 -0.041
+chest    0.532  0.070
+shoulder 0.273  0.518
+pelvis   0.268  0.701
+weight   0.884 -0.154
+\end{routput}
+主成分法的因子贡献就是相关阵的前 3 个特征值，$L^{\mathsf T} L$ 是对角阵；残差相关阵对角线为 0。主因子法用 SMC 替换对角线后，约相关阵出现了负特征值（$-0.035$、$-0.232$），它不再正定，所以只取正特征值对应的前几个因子。SMC 也可以按往年课堂代码的写法用 \Verb|cancor(X[, j], X[, -j])$cor^2| 逐个算，结果相同，但 $1-1/r^{jj}$ 一行就够了。
+
+\paragraph{迭代主因子法与 Heywood 现象。}迭代主因子法把上一步的共性方差再填回对角线，反复分解直到收敛。脚本 §4.3 的 \Verb|iter_pf()| 按往年课堂代码 \Verb|iteration.R| 的规则写成：两次共性方差之差的平方和小于 $10^{-3}$ 即停，超过 1 的共性方差截为 1。
+\begin{routput}
+> fit_ipf$iterations
+[1] 12
+> round(fit_ipf$h2, 3)
+  height  sitting    chest shoulder   pelvis   weight
+   0.961    0.879    0.247    0.181    0.990    0.817
+> fa(cx, nfactors = 2, n.obs = 28, fm = "pa", rotate = "none")$loadings
+maximum iteration exceeded
+Loadings:
+         PA1    PA2
+height    0.932 -0.290
+...
+pelvis    0.481  1.208
+\end{routput}
+骨盆宽的共性方差迭代到 0.990，几乎把全部方差都归给了公因子；\Verb|psych::fa(fm = "pa")| 不做截断，直接给出 1.208 的负荷（共性方差大于 1，称 ultra-Heywood）并提示未收敛。这是 $n=28$、只有 6 个变量、第二个因子主要靠两个变量支撑时的典型现象：说明 2 因子模型在这份数据上不稳定，而不是程序出错。
+
+\section{最大似然法：factanal()}
+\Verb|factanal()| 只能做最大似然法，默认 varimax 旋转。只有相关阵时用 \Verb|covmat =| 并给出样本量：
+\begin{rcode}[R · 220 名男生六门课]
+gr <- as.matrix(read.csv("data/grades6_r.csv", row.names = 1))
+ml1 <- factanal(covmat = gr, factors = 1, n.obs = 220)
+ml1$STATISTIC; ml1$dof; ml1$PVAL
+ml2 <- factanal(covmat = gr, factors = 2, n.obs = 220, rotation = "varimax")
+print(ml2, digits = 3, cutoff = 0)            # cutoff = 0：不隐藏小负荷
+\end{rcode}
+\begin{routput}
+objective
+ 51.99568
+[1] 9
+   objective
+4.528823e-08
+Uniquenesses:
+  gaelic  english  history    arith  algebra geometry
+   0.510    0.594    0.644    0.377    0.431    0.628
+Loadings:
+         Factor1 Factor2
+gaelic   0.235   0.659
+english  0.323   0.549
+history  0.088   0.590
+arith    0.771   0.170
+algebra  0.724   0.213
+geometry 0.572   0.210
+               Factor1 Factor2
+SS loadings      1.612   1.203
+Proportion Var   0.269   0.201
+Cumulative Var   0.269   0.469
+Test of the hypothesis that 2 factors are sufficient.
+The chi square statistic is 2.33 on 4 degrees of freedom.
+The p-value is 0.674
+\end{routput}
+与总笔记表“六门课成绩的最大似然两因子模型结果”逐位相同。单因子 $\chi^2=52.0$、$P=4.5\times10^{-8}$，被强烈拒绝；两因子 $\chi^2=2.33$、$df=4$、$P=0.674$。几个要读的数：
+
+
+\tbltitle{表 5　factanal() 输出的读法}
+\begin{tabular}{lll}
+\toprule
+输出 & 含义 & 取出来的写法\\
+\midrule
+Uniquenesses & 特殊方差 $\psi_i$ & \Verb|fit$uniquenesses|；共性方差 $=1-\psi_i$\\
+Loadings & 负荷矩阵（默认隐藏 $|l|<0.1$） & \Verb|unclass(fit$loadings)|\\
+SS loadings & 各因子的贡献（列平方和） & \Verb|colSums(L^2)|\\
+chi square、p-value & 拟合优度检验，$H_0$：$k$ 个因子足够 & \Verb|fit$STATISTIC|、\Verb|fit$PVAL|\\
+degrees of freedom & $[(p-k)^2-(p+k)]/2$ & \Verb|fit$dof|\\
+\bottomrule
+\end{tabular}
+
+
+$p=6$ 时 $k=1,2,3$ 的自由度依次为 9、4、0：取 3 个因子模型已饱和，无法检验。两因子模型的残差相关最大绝对值只有 0.030（脚本 §4.4），与总笔记的判断一致。
+
+\paragraph{有原始数据时。}直接把数据框交给 \Verb|factanal(bb, factors = 2)|。742 人血压与体型数据的未旋转最大似然解中，舒张压的特殊方差只有 0.005（负荷 0.997），已接近 Heywood 边界；拟合检验 $\chi^2=2.61$、$df=1$、$P=0.106$。
+
+\section{KMO、Bartlett 与因子个数}
+\begin{rcode}[R · 血压与体型数据]
+KMO(bb); cortest.bartlett(cor(bb), n = nrow(bb))
+eigen(cor(bb))$values
+fa.parallel(bb, fa = "fa", n.iter = 50)          # 平行分析
+sapply(1:2, function(k) factanal(bb, k)$PVAL)     # 拟合检验
+\end{rcode}
+\begin{routput}
+Overall MSA =  0.75
+MSA for each item =
+ ssy  szy   tz   yw   tw
+0.64 0.65 0.74 0.80 0.82
+$chisq
+[1] 2567.034
+[1] 3.0909044 1.2530927 0.3447406 0.1881329 0.1231293
+Parallel analysis suggests that the number of factors =  2
+   objective    objective
+3.846941e-74 1.059360e-01
+\end{routput}
+KMO $=0.75$（中等），往年课堂代码 \Verb|KMO.R| 用“残差对残差”的双重循环算偏相关，结果同为 0.749。特征值大于 1 的有 2 个，平行分析也建议 2 个，单因子模型被拒绝（$P=3.8\times10^{-74}$）、两因子模型不被拒绝（$P=0.106$），几条证据一致指向 2 个因子。
+
+
+\begin{studyexplain}
+\textbf{样本量大时 χ² 检验很敏感}
+
+
+$n=742$ 时，与模型的微小偏离也会让 $\chi^2$ 检验显著。定因子个数应综合特征值、碎石图、平行分析、拟合检验和因子能否命名，不要只凭某一条。
+
+\end{studyexplain}
+
+
+
+\tbltitle{表 6　三种估计方法的 R 实现}
+\begin{tabular}{p{2.6cm}p{5.4cm}p{5.6cm}}
+\toprule
+方法 & 本学习包的写法 & 现成函数\\
+\midrule
+主成分法 & \Verb|loadings_from(R, k)| & \Verb|psych::principal(X, k, rotate = "none")|\\
+主因子法（SMC，不迭代） & 对角线换成 SMC 后 \Verb|loadings_from()| & 无完全对应的函数\\
+迭代主因子法 & \Verb|iter_pf(R, k)| & \Verb|psych::fa(X, k, fm = "pa")|（收敛准则不同）\\
+最大似然法 & —— & \Verb|factanal()|；\Verb|psych::fa(fm = "ml")|\\
+\bottomrule
+\end{tabular}
+
+\begin{studysource}
+注：往年上机题常指定“主因子法中 SMC 法（不迭代）”，这时既不能用 \Verb|factanal()|（最大似然），也不能用 \Verb|psych::fa(fm = "pa")|（迭代），只能按本节手写，见练习 2。
+\end{studysource}

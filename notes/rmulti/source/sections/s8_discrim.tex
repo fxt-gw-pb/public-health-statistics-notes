@@ -1,0 +1,160 @@
+\section{判别分析（一）：距离判别与 Fisher 判别}
+\srcnote{总笔记：第 4 章 第 1–3 节，例 1（15 例三组胃癌鉴别数据）\quad 往年课堂代码：判别分析程序(20230418).R 前半\quad 脚本：\texttt{scripts/08\_判别分析\_距离与Fisher.R}\quad 数据：gastric15（g：1 胃癌、2 萎缩性胃炎、3 非胃病者；$x_1$–$x_4$ 四项生化指标）}
+
+\subsection{合并协方差阵与 Box M 检验}
+判别分析先要决定用合并协方差阵（等协方差）还是各组自己的协方差阵。Box M 检验 R 里没有内置函数，按公式写一个，二十行以内：
+\begin{RCode}[R · Box M 检验]
+box_m <- function(X, g) {
+  g <- factor(g); K <- nlevels(g); p <- ncol(X)
+  Sk <- lapply(split(as.data.frame(X), g), cov); nu <- as.vector(table(g)) - 1
+  S <- Reduce(`+`, Map(`*`, Sk, nu)) / sum(nu)                     # 合并协方差阵
+  M <- sum(nu) * log(det(S)) - sum(nu * sapply(Sk, function(s) log(det(s))))
+  C <- (2 * p^2 + 3 * p - 1) / (6 * (p + 1) * (K - 1)) * (sum(1 / nu) - 1 / sum(nu))
+  chi <- (1 - C) * M; df <- p * (p + 1) * (K - 1) / 2
+  c(M = M, C = C, chisq = chi, df = df, p = pchisq(chi, df, lower.tail = FALSE))
+}
+round(box_m(X, d$g), 4)
+\end{RCode}
+\begin{ROut}
+      M       C   chisq      df       p
+43.6243  0.4778 22.7816 20.0000  0.2996
+\end{ROut}
+与总笔记一致：$\chi^2=22.78$，$df=20$，$P=0.30$，不拒绝协方差阵相等。但每组只有 5 例、4 个变量，检验效能极低；坚持用合并协方差阵更重要的理由是每组 5 例估计 $4\times4$ 协方差阵太不稳定。
+
+\begin{notebox}[heplots::boxM() 在 Mac 上可能装不上]
+往年课堂代码用 \Verb|heplots::boxM()|。heplots 依赖三维绘图包 rgl，macOS 上没装 XQuartz 时会报 \Verb|Library not loaded: /opt/X11/lib/libGLU.1.dylib|。上面的手写函数结果与之相同，不需要额外安装。
+\end{notebox}
+
+\paragraph{多元方差分析。}三组重心是否相同用 MANOVA。\Verb|manova()| 的因变量必须是矩阵：
+\begin{RCode}[R · Wilks Λ]
+summary(manova(X ~ g, data = d), test = "Wilks")
+det(W) / det(Tm)        # 手算 Λ = |W|/|T|
+\end{RCode}
+\begin{ROut}
+          Df   Wilks approx F num Df den Df  Pr(>F)
+g          2 0.21549    2.597      8     18 0.04416 *
+Residuals 12
+[1] 0.2154868
+\end{ROut}
+
+\subsection{距离判别：回代与留一}
+距离判别把每个样品归入马氏距离最近的组重心：
+\begin{RCode}[R · 15 例回代]
+cent <- t(sapply(split(as.data.frame(X), d$g), colMeans))       # 各组重心
+D <- sapply(1:3, function(k) sqrt(mahalanobis(X, cent[k, ], S)))
+pred <- factor(apply(D, 1, which.min), levels = 1:3, labels = levels(d$g))
+table(真实 = d$g, 预测 = pred)
+\end{RCode}
+\begin{ROut}
+            g no     d1     d2     d3       预测
+1        胃癌  1 2.6819 4.1850 4.7924       胃癌
+...
+4        胃癌  4 2.4815 2.5882 2.0803   非胃病者
+8  萎缩性胃炎  8 3.3278 0.8030 0.7096   非胃病者
+11   非胃病者 11 3.1371 0.7547 1.2792 萎缩性胃炎
+            预测
+真实       胃癌 萎缩性胃炎 非胃病者
+  胃癌          4          0        1
+  萎缩性胃炎    0          4        1
+  非胃病者      0          1        4
+\end{ROut}
+15 例中 4、8、11 号错判，回代符合率 80\%，与总笔记表“距离判别回代结果”一致。
+
+回代是用同一批数据建规则又检验规则，必然偏乐观。留一法每次留出一例、用其余 14 例重建规则再判这一例：
+\begin{RCode}[R · 留一法]
+cv <- MASS::lda(X, d$g, prior = rep(1/3, 3), CV = TRUE)    # 等先验时与距离判别的规则相同
+table(真实 = d$g, 留一 = cv$class)
+\end{RCode}
+\begin{ROut}
+            留一
+真实       胃癌 萎缩性胃炎 非胃病者
+  胃癌          2          2        1
+  萎缩性胃炎    2          1        2
+  非胃病者      0          3        2
+\end{ROut}
+留一符合率只有 5/15 = 33\%，跟随便猜差不多。15 例 4 个变量，回代的 80\% 几乎全是过拟合，这是本例最该记住的一个数。脚本 §8.5 还手写了留一循环，结果与 \Verb|lda(CV = TRUE)| 相同。
+
+\subsection{Fisher 判别：两类}
+往年课堂代码先只用 $x_2$、$x_3$，判别“胃癌 vs 其余”。Fisher 判别要找使组间与组内变异之比最大的方向，即 $S^{-1/2}BS^{-1/2}$ 的最大特征向量：
+\begin{RCode}[R · 手算与 lda() 对照]
+da <- X[, c("x2", "x3")]; y2 <- d$g == "胃癌"
+S2 <- (cov(da[y2, ]) * 4 + cov(da[!y2, ]) * 9) / 13; B2 <- cov(da) * 14 - S2 * 13
+es <- eigen(S2); S_half_inv <- es$vectors %*% diag(1 / sqrt(es$values)) %*% t(es$vectors)
+ev <- eigen(S_half_inv %*% B2 %*% S_half_inv)
+ev$values[1]; drop(S_half_inv %*% ev$vectors[, 1])   # 最大分离度与判别系数
+f2 <- MASS::lda(da, y2); f2$scaling
+anova(lm(predict(f2)$x[, 1] ~ y2))
+\end{RCode}
+\begin{ROut}
+[1] 25.98138
+[1] -0.04615083 -0.16740914
+          LD1
+x2 0.04615083
+x3 0.16740914
+          Df Sum Sq Mean Sq F value    Pr(>F)
+y2         1 25.981  25.981  25.981 0.0002047 ***
+Residuals 13 13.000   1.000
+\end{ROut}
+\Verb|lda()| 的系数与手算只差一个符号，它把判别得分缩放到组内方差为 1：得分的组内均方恰为 1.000，组间均方 25.98 就是最大分离度。新样品 $(x_2,x_3)=(140,10)$ 的得分 0.745，判为胃癌（后验概率 0.522）。
+
+\begin{notebox}[往年课堂代码的一处顺序错误]
+原代码先写 \Verb|anova(lm(u ~ g==1))|，几行之后才定义 \Verb|u <- 0.04615083*x2 + 0.16740914*x3|，从头运行会报 \Verb|object 'u' not found|。整理版直接用 \Verb|predict(f2)$x| 作得分。
+\end{notebox}
+
+\subsection{Fisher 判别：三类}
+\begin{RCode}[R · 四个指标、三组]
+f3 <- MASS::lda(g ~ x1 + x2 + x3 + x4, data = d); f3
+table(真实 = d$g, Fisher = predict(f3)$class)
+eig <- eigen(solve(W) %*% B)$values[1:2]          # W^{-1}B 的特征值
+eig / sum(eig); sqrt(eig / (1 + eig))              # 方差比例与典型相关
+f3$scaling * sqrt(diag(S))                         # 标准化判别系数
+\end{RCode}
+\begin{ROut}
+Coefficients of linear discriminants:
+           LD1           LD2
+x1 0.007438797 -8.424609e-05
+x2 0.038594818 -5.625147e-02
+x3 0.177856904  1.569296e-01
+x4 0.035595971  5.421416e-02
+Proportion of trace:
+   LD1    LD2
+0.9344 0.0656
+[1] 2.8642 0.2009
+[1] 0.9344 0.0656
+[1] 0.8609 0.4091
+     LD1    LD2
+x1 0.367 -0.004
+x2 0.573 -0.835
+x3 0.667  0.589
+x4 0.349  0.531
+\end{ROut}
+$K=3$ 组最多 $K-1=2$ 个判别函数。第一个判别函数占 93.4\% 的判别信息（\Verb|Proportion of trace|），典型相关 0.861；回代分类与距离判别完全相同（等先验、等协方差时两者等价）。
+
+\begin{table}[htbp]
+\centering\small
+\caption{lda() 输出的读法}
+\begin{tabular}{@{}p{4.6cm}p{4.0cm}p{5.4cm}@{}}
+\toprule
+输出 & 含义 & 取出来的写法\\
+\midrule
+Prior probabilities & 先验概率（默认为样本构成比） & \Verb|fit$prior|\\
+Group means & 各组重心 & \Verb|fit$means|\\
+Coefficients of linear discriminants & 原始判别系数 & \Verb|fit$scaling|\\
+Proportion of trace & 各判别函数的方差比例 & \Verb|fit$svd^2 / sum(fit$svd^2)|\\
+判别得分、分类、后验概率 & & \Verb|predict(fit)$x|、\Verb|$class|、\Verb|$posterior|\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+比较各指标的作用不能看原始系数（$x_3$ 的 0.178 远大于 $x_1$ 的 0.0074 只是量纲不同），要看\textbf{标准化判别系数}（原始系数乘合并组内标准差）：第一判别函数上 $x_3$（0.667）和 $x_2$（0.573）最重要。往年课堂代码末尾的 \Verb|sum(c(.367,.573,.667,.349)^2)| 就是这一列的平方和。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig6_lda.pdf}
+\caption{判别得分图：（a）15 例胃癌数据，× 为各组重心，数字为编号；（b）鸢尾花 150 例，第一判别函数几乎独自分开三种}
+\label{fig:lda}
+\end{figure}
+
+\begin{resultbox}[写法]
+以 4 项生化指标对三组 15 例作 Fisher 判别（等先验、合并协方差阵；Box M 检验 $P=0.30$），得到 2 个判别函数，第一判别函数解释 93.4\% 的组间差异（典型相关 0.861），标准化系数以 $x_3$（0.667）、$x_2$（0.573）最大。回代符合率 80\%（12/15），但留一交叉验证只有 33\%，样本量太小，判别规则不能外推。
+\end{resultbox}
